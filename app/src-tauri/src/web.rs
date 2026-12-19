@@ -17,7 +17,7 @@ pub fn decode_entities(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         let tail = &rest[i..];
-        let Some(end) = tail[..tail.len().min(12)].find(';') else {
+        let Some(end) = tail.as_bytes().iter().take(12).position(|b| *b == b';') else {
             out.push('&');
             rest = &tail[1..];
             continue;
@@ -196,7 +196,13 @@ pub fn search(query: &str) -> Result<Value, String> {
         return Err("web-bad-query".into());
     }
     let base = std::env::var("NAKHLA_AI_SEARCH_URL").unwrap_or_else(|_| SEARCH_URL.into());
-    let html = agent().get(&format!("{base}?q={}&kl=xa-ar", percent_encode(&q))).set("Accept-Language", "ar,en;q=0.8").call().map_err(|e| format!("web-search-failed: {e}"))?.into_string().map_err(|e| e.to_string())?;
+    // The form POST (what the page itself sends); the GET form is often answered with a 202 check page.
+    let resp = agent().post(&base).set("Accept-Language", "ar,en;q=0.8").send_form(&[("q", q.as_str()), ("kl", "xa-ar")]).map_err(|e| format!("web-search-failed: {e}"))?;
+    if resp.status() != 200 {
+        return Err(format!("web-search-failed: HTTP {}", resp.status()));
+    }
+    let html = resp.into_string().map_err(|e| e.to_string())?;
+    let _ = percent_encode;
     Ok(json!({"query": q, "results": parse_results(&html)}))
 }
 
@@ -286,6 +292,16 @@ mod tests {
             assert!(assert_public(u).is_err(), "{u}");
         }
         assert!(assert_public("https://8.8.8.8/").is_ok());
+    }
+    #[test]
+    #[ignore = "network"]
+    fn live_search_and_open() {
+        let r = search("طرابلس ليبيا").unwrap();
+        let res = r["results"].as_array().unwrap();
+        assert!(!res.is_empty(), "{r}");
+        let p = open_page(res[0]["url"].as_str().unwrap()).unwrap();
+        assert!(p["text"].as_str().unwrap().len() > 100);
+        println!("{} | {}", res[0]["title"], p["title"]);
     }
     #[test]
     fn page_text() {
