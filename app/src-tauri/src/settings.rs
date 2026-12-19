@@ -169,7 +169,7 @@ impl Settings {
         if let Some(v) = str_in("voice_lang", &["ui", "auto", "ar", "en"]) { self.voice_lang = v; }
         if let Some(v) = o.get("idle_unload_min").and_then(|v| v.as_u64()).filter(|v| [0, 5, 15, 30, 60].contains(v)) { self.idle_unload_min = v as u32; }
         if let Some(v) = o.get("api_port").and_then(|v| v.as_u64()).filter(|v| (1024..=65535).contains(v)) { self.api_port = v as u16; }
-        if let Some(v) = o.get("api_key").and_then(|v| v.as_str()).filter(|k| k.is_empty() || (k.len() == 48 && k.chars().all(|c| c.is_ascii_hexdigit()))) { self.api_key = v.into(); }
+        if let Some(v) = o.get("api_key").and_then(|v| v.as_str()).filter(|k| { let h = k.strip_prefix("bz-").unwrap_or(k); k.is_empty() || (h.len() == 48 && h.chars().all(|c| c.is_ascii_hexdigit())) }) { self.api_key = v.into(); }
         for (k, max) in FREE_STRINGS {
             if let Some(v) = o.get(k).and_then(|v| v.as_str()).filter(|v| v.chars().count() <= max) {
                 match k {
