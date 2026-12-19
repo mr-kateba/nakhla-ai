@@ -1,0 +1,14 @@
+{
+  "name": "nakhla-ai",
+  "private": true,
+  "version": "2.0.0-alpha.1",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build",
+    "drive": "node scripts/drive.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "playwright-core": "^1.56.1"
+  }
+}

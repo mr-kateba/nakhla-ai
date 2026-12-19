@@ -1,0 +1,193 @@
+// Interface text. Arabic is the default; both dictionaries carry the same keys (checked by drive.js).
+export const DICT = {
+  ar: {
+    'app.name': 'نخلة AI',
+    'tb.min': 'تصغير', 'tb.max': 'تكبير', 'tb.close': 'إغلاق',
+    'ob.step.lang': 'اللغة', 'ob.step.engine': 'المحرك', 'ob.step.model': 'الموديل', 'ob.step.start': 'البداية',
+    'ob.back': 'رجوع', 'ob.next': 'متابعة', 'ob.skip': 'تخطَّ الإعداد',
+    'ob.lang.title': 'اختر لغة البرنامج',
+    'ob.lang.sub': 'يمكنك تغييرها لاحقاً من الإعدادات.',
+    'ob.engine.title': 'اختر المحرك',
+    'ob.engine.sub': 'المحرك هو البرنامج الذي يشغّل الموديل على جهازك. يُنزَّل داخل مجلد نخلة ويعمل في الخلفية، بدون تثبيت على النظام.',
+    'ob.engine.other': 'برامج موجودة على جهازك',
+    'ob.engine.other.sub': 'نتصل بها فقط وهي تعمل.',
+    'eng.llamacpp.desc': 'الأسرع والأثبت على كروت NVIDIA. يشغّل الموديلات من قائمة نخلة.',
+    'eng.magnitude.desc': 'يوزّع الموديل بين الكرت وذاكرة الجهاز، فيشغّل موديلات أكبر من كرتك. له قائمة موديلات خاصة.',
+    'eng.koboldcpp.desc': 'محرك بملف واحد يستخدم ملفات موديلات llama.cpp نفسها، فيُنزَّل الموديل مرة واحدة.',
+    'eng.ollama.desc': 'إذا كان Ollama يعمل على جهازك نستخدم موديلاته.',
+    'eng.lmstudio.desc': 'إذا كان خادم LM Studio يعمل على جهازك نستخدم موديلاته.',
+    'eng.recommended': 'المقترح',
+    'eng.installed': 'موجود على جهازك',
+    'eng.found': 'يعمل الآن',
+    'eng.notfound': 'لا يعمل',
+    'eng.download': 'تنزيل {size}',
+    'ob.model.title': 'اختر الموديل',
+    'ob.model.sub': 'اخترنا لك الأنسب لجهازك. الموديل الأكبر أذكى لكنه يحتاج ذاكرة أكثر.',
+    'ob.model.rec': 'مقترح لجهازك',
+    'ob.model.more': 'موديلات أخرى تناسب جهازك',
+    'ob.model.less': 'إخفاء الموديلات الأخرى',
+    'ob.model.engineprep': 'تجهيز المحرك…',
+    'ob.model.external.off': 'البرنامج لا يعمل الآن. شغّله ثم اضغط «تحديث»، أو ارجع واختر محركاً آخر.',
+    'ob.model.refresh': 'تحديث',
+    'ob.model.need': 'نزّل الموديل لتتابع.',
+    'hw.gpu': 'الكرت', 'hw.vram': 'ذاكرة الكرت', 'hw.ram': 'ذاكرة الجهاز', 'hw.disk': 'المساحة المتاحة', 'hw.nogpu': 'بدون كرت NVIDIA',
+    'fit.gpu': 'يعمل كله على الكرت', 'fit.mixed': 'أبطأ: جزء منه على ذاكرة الجهاز', 'fit.no': 'أكبر من جهازك',
+    'm.download': 'تنزيل', 'm.cancel': 'إيقاف', 'm.resume': 'إكمال التنزيل', 'm.ready': 'على جهازك', 'm.use': 'استخدام', 'm.inuse': 'المستخدم الآن', 'm.delete': 'حذف',
+    'm.vision': 'يقرأ الصور', 'm.thinking': 'يفكر قبل الرد',
+    'm.err': 'تعذّر التنزيل: {e}',
+    'ob.welcome.title': 'أهلاً بك في نخلة AI',
+    'ob.welcome.sub': 'ذكاء اصطناعي يعمل على جهازك. محادثاتك لا تخرج منه.',
+    'ob.tour.1.t': 'اكتب سؤالك', 'ob.tour.1.b': 'اكتب في الخانة أسفل الشاشة واضغط Enter. للسطر الجديد Shift+Enter.',
+    'ob.tour.2.t': 'تابع الرد وهو يُكتب', 'ob.tour.2.b': 'يظهر الرد أولاً بأول، ويمكنك إيقافه في أي لحظة بزر «إيقاف».',
+    'ob.tour.3.t': 'محادثاتك محفوظة', 'ob.tour.3.b': 'كل محادثة تُحفظ في القائمة الجانبية. «محادثة جديدة» تبدأ صفحة فارغة.',
+    'ob.tour.4.t': 'غيّر متى تشاء', 'ob.tour.4.b': 'من «الموديلات» و«المحركات» تبدّل الموديل أو المحرك. «الوضع المتقدم» يعرض إعدادات أكثر.',
+    'ob.tour.skip': 'تخطَّ الشرح', 'ob.tour.next': 'التالي', 'ob.start': 'ابدأ المحادثة',
+    'ob.bg': 'يكتمل التنزيل في الخلفية.',
+    'nav.new': 'محادثة جديدة', 'nav.models': 'الموديلات', 'nav.engines': 'المحركات', 'nav.settings': 'الإعدادات',
+    'nav.chats': 'المحادثات', 'nav.nochats': 'لا توجد محادثات بعد.',
+    'mode.simple': 'بسيط', 'mode.advanced': 'متقدم',
+    'st.stopped': 'المحرك متوقف', 'st.installing': 'تنزيل المحرك', 'st.installed': 'المحرك جاهز للتشغيل', 'st.starting': 'تحميل الموديل', 'st.ready': 'جاهز', 'st.error': 'المحرك توقف',
+    'chat.ph': 'اكتب رسالتك…', 'chat.send': 'إرسال', 'chat.stop': 'إيقاف',
+    'chat.empty.t': 'بماذا أساعدك اليوم؟',
+    'chat.empty.b': 'اسأل، اطلب ملخصاً، أو اكتب مسودة. كل شيء يبقى على جهازك.',
+    'chat.sug.1': 'لخّص لي فكرة الذكاء الاصطناعي المحلي في ثلاث نقاط',
+    'chat.sug.2': 'اكتب رسالة شكر قصيرة لزميل في العمل',
+    'chat.sug.3': 'اشرح الفرق بين ذاكرة الكرت وذاكرة الجهاز',
+    'chat.notready': 'المحرك غير جاهز بعد.', 'chat.start': 'تشغيل المحرك',
+    'chat.needmodel': 'لم تختر موديلاً بعد.', 'chat.pick': 'اختر موديلاً',
+    'chat.err': 'تعذّر الرد: {e}', 'chat.stopped': 'أُوقف الرد.', 'chat.tps': '{n} رمز/ث',
+    'chat.thinking': 'التفكير',
+    'chat.rename': 'إعادة تسمية', 'chat.delete': 'حذف',
+    'chat.untitled': 'محادثة',
+    'models.title': 'الموديلات', 'models.sub': 'الموديلات التي تناسب جهازك. التنزيل يكمل من حيث توقف.',
+    'models.files': 'ملفات GGUF أخرى على جهازك',
+    'models.engine': 'الموديلات لمحرك {e}',
+    'engines.title': 'المحركات', 'engines.sub': 'البرامج التي تشغّل الموديلات. كلها تعمل في الخلفية على جهازك فقط.',
+    'engines.use': 'استخدام', 'engines.inuse': 'المستخدم الآن', 'engines.install': 'تنزيل', 'engines.stop': 'إيقاف', 'engines.start': 'تشغيل', 'engines.log': 'سجل المحرك',
+    'engines.license': 'الرخصة', 'engines.size': 'حجم التنزيل', 'engines.site': 'الموقع',
+    'settings.title': 'الإعدادات',
+    'settings.lang': 'اللغة', 'settings.mode': 'الوضع', 'settings.mode.note': 'المتقدم يعرض إعدادات المحرك والسجل.',
+    'settings.thinking': 'التفكير قبل الرد', 'settings.thinking.note': 'للموديلات التي تدعمه: رد أدق لكنه أبطأ.', 'settings.on': 'مفعّل', 'settings.off': 'متوقف',
+    'settings.prompt': 'تعليمات الموديل', 'settings.prompt.note': 'تُرسل في بداية كل محادثة.',
+    'settings.ctx': 'طول الذاكرة (سياق)', 'settings.kv': 'دقة ذاكرة المحادثة', 'settings.temp': 'الحرارة', 'settings.temp.auto': 'حسب الموديل',
+    'settings.tour': 'شرح البداية', 'settings.tour.open': 'افتح الإعداد والشرح من جديد',
+    'settings.migrate': 'البيانات من النسخة السابقة', 'settings.migrate.done': 'نُقلت {c} محادثة و{m} موديل من {from}.', 'settings.migrate.none': 'لم نجد نسخة سابقة.', 'settings.migrate.run': 'انقل الآن',
+    'settings.update': 'التحديثات', 'settings.update.check': 'ابحث عن تحديث', 'settings.update.none': 'عندك آخر نسخة.', 'settings.update.found': 'نسخة جديدة: {v}', 'settings.update.off': 'التحديث غير مفعّل في هذه النسخة.',
+    'settings.version': 'النسخة {v}',
+    'err.disk-full': 'المساحة على القرص لا تكفي.', 'err.network': 'مشكلة في الاتصال بالإنترنت.', 'err.engine-not-ready': 'المحرك غير جاهز.', 'err.model-missing': 'ملف الموديل غير موجود. نزّله من «الموديلات».',
+    'err.generic': 'حدث خطأ.',
+    'prog.of': '{a} من {b}',
+    'size.gb': '{n} جيجابايت', 'size.mb': '{n} ميجابايت',
+  },
+  en: {
+    'app.name': 'Nakhla AI',
+    'tb.min': 'Minimize', 'tb.max': 'Maximize', 'tb.close': 'Close',
+    'ob.step.lang': 'Language', 'ob.step.engine': 'Engine', 'ob.step.model': 'Model', 'ob.step.start': 'Start',
+    'ob.back': 'Back', 'ob.next': 'Continue', 'ob.skip': 'Skip setup',
+    'ob.lang.title': 'Choose your language',
+    'ob.lang.sub': 'You can change it later in Settings.',
+    'ob.engine.title': 'Choose an engine',
+    'ob.engine.sub': 'The engine is the program that runs the model on your computer. It downloads into Nakhla’s own folder and runs in the background. Nothing is installed on your system.',
+    'ob.engine.other': 'Programs you already have',
+    'ob.engine.other.sub': 'We only connect to them while they are running.',
+    'eng.llamacpp.desc': 'The fastest and most stable on NVIDIA cards. Runs the models from Nakhla’s list.',
+    'eng.magnitude.desc': 'Splits a model between your card and system memory, so bigger models fit. Has its own model list.',
+    'eng.koboldcpp.desc': 'A single-file engine that uses the same model files as llama.cpp, so a model is downloaded only once.',
+    'eng.ollama.desc': 'If Ollama is running, we use its models.',
+    'eng.lmstudio.desc': 'If the LM Studio server is running, we use its models.',
+    'eng.recommended': 'Recommended',
+    'eng.installed': 'On this computer',
+    'eng.found': 'Running now',
+    'eng.notfound': 'Not running',
+    'eng.download': '{size} download',
+    'ob.model.title': 'Choose a model',
+    'ob.model.sub': 'We picked the best fit for your computer. Bigger models are smarter but need more memory.',
+    'ob.model.rec': 'Recommended for your computer',
+    'ob.model.more': 'Other models that fit',
+    'ob.model.less': 'Hide other models',
+    'ob.model.engineprep': 'Preparing the engine…',
+    'ob.model.external.off': 'The program is not running. Start it and press Refresh, or go back and pick another engine.',
+    'ob.model.refresh': 'Refresh',
+    'ob.model.need': 'Download the model to continue.',
+    'hw.gpu': 'Card', 'hw.vram': 'Card memory', 'hw.ram': 'System memory', 'hw.disk': 'Free space', 'hw.nogpu': 'No NVIDIA card',
+    'fit.gpu': 'Runs fully on the card', 'fit.mixed': 'Slower: partly in system memory', 'fit.no': 'Too big for this computer',
+    'm.download': 'Download', 'm.cancel': 'Stop', 'm.resume': 'Resume download', 'm.ready': 'On this computer', 'm.use': 'Use', 'm.inuse': 'In use', 'm.delete': 'Delete',
+    'm.vision': 'Reads images', 'm.thinking': 'Thinks before answering',
+    'm.err': 'Download failed: {e}',
+    'ob.welcome.title': 'Welcome to Nakhla AI',
+    'ob.welcome.sub': 'AI that runs on your computer. Your conversations never leave it.',
+    'ob.tour.1.t': 'Ask anything', 'ob.tour.1.b': 'Type in the box at the bottom and press Enter. Shift+Enter starts a new line.',
+    'ob.tour.2.t': 'Watch the answer arrive', 'ob.tour.2.b': 'The reply appears as it is written. Press Stop at any moment.',
+    'ob.tour.3.t': 'Your chats are saved', 'ob.tour.3.b': 'Every conversation is kept in the sidebar. New chat starts a blank page.',
+    'ob.tour.4.t': 'Change things any time', 'ob.tour.4.b': 'Switch models and engines from Models and Engines. Advanced mode shows more settings.',
+    'ob.tour.skip': 'Skip the tour', 'ob.tour.next': 'Next', 'ob.start': 'Start chatting',
+    'ob.bg': 'The download continues in the background.',
+    'nav.new': 'New chat', 'nav.models': 'Models', 'nav.engines': 'Engines', 'nav.settings': 'Settings',
+    'nav.chats': 'Chats', 'nav.nochats': 'No chats yet.',
+    'mode.simple': 'Simple', 'mode.advanced': 'Advanced',
+    'st.stopped': 'Engine stopped', 'st.installing': 'Downloading engine', 'st.installed': 'Engine ready to start', 'st.starting': 'Loading model', 'st.ready': 'Ready', 'st.error': 'Engine stopped',
+    'chat.ph': 'Write a message…', 'chat.send': 'Send', 'chat.stop': 'Stop',
+    'chat.empty.t': 'What can I help with today?',
+    'chat.empty.b': 'Ask, summarise, or draft. Everything stays on your computer.',
+    'chat.sug.1': 'Summarise the idea of local AI in three points',
+    'chat.sug.2': 'Write a short thank-you note to a colleague',
+    'chat.sug.3': 'Explain the difference between card memory and system memory',
+    'chat.notready': 'The engine is not ready yet.', 'chat.start': 'Start engine',
+    'chat.needmodel': 'No model chosen yet.', 'chat.pick': 'Choose a model',
+    'chat.err': 'No reply: {e}', 'chat.stopped': 'Reply stopped.', 'chat.tps': '{n} tok/s',
+    'chat.thinking': 'Thinking',
+    'chat.rename': 'Rename', 'chat.delete': 'Delete',
+    'chat.untitled': 'Chat',
+    'models.title': 'Models', 'models.sub': 'Models that fit your computer. Downloads resume where they stopped.',
+    'models.files': 'Other GGUF files on this computer',
+    'models.engine': 'Models for {e}',
+    'engines.title': 'Engines', 'engines.sub': 'The programs that run the models. All run in the background, on this computer only.',
+    'engines.use': 'Use', 'engines.inuse': 'In use', 'engines.install': 'Download', 'engines.stop': 'Stop', 'engines.start': 'Start', 'engines.log': 'Engine log',
+    'engines.license': 'Licence', 'engines.size': 'Download', 'engines.site': 'Website',
+    'settings.title': 'Settings',
+    'settings.lang': 'Language', 'settings.mode': 'Mode', 'settings.mode.note': 'Advanced shows engine settings and the log.',
+    'settings.thinking': 'Think before answering', 'settings.thinking.note': 'For models that can: more accurate, but slower.', 'settings.on': 'On', 'settings.off': 'Off',
+    'settings.prompt': 'Instructions for the model', 'settings.prompt.note': 'Sent at the start of every chat.',
+    'settings.ctx': 'Memory length (context)', 'settings.kv': 'Chat memory precision', 'settings.temp': 'Temperature', 'settings.temp.auto': 'Model default',
+    'settings.tour': 'Getting started', 'settings.tour.open': 'Open setup and tour again',
+    'settings.migrate': 'Data from the previous version', 'settings.migrate.done': 'Brought over {c} chats and {m} models from {from}.', 'settings.migrate.none': 'No previous version found.', 'settings.migrate.run': 'Bring over now',
+    'settings.update': 'Updates', 'settings.update.check': 'Check for updates', 'settings.update.none': 'You have the latest version.', 'settings.update.found': 'New version: {v}', 'settings.update.off': 'Updates are off in this build.',
+    'settings.version': 'Version {v}',
+    'err.disk-full': 'Not enough disk space.', 'err.network': 'Internet connection problem.', 'err.engine-not-ready': 'The engine is not ready.', 'err.model-missing': 'The model file is missing. Download it from Models.',
+    'err.generic': 'Something went wrong.',
+    'prog.of': '{a} of {b}',
+    'size.gb': '{n} GB', 'size.mb': '{n} MB',
+  },
+};
+
+let lang = localStorage.getItem('lang') || 'ar';
+
+export function setLang(l) {
+  lang = l === 'en' ? 'en' : 'ar';
+  localStorage.setItem('lang', lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));
+  document.querySelectorAll('[data-title]').forEach((el) => (el.title = t(el.dataset.title)));
+}
+
+export const getLang = () => lang;
+
+export function t(key, vars = {}) {
+  let s = (DICT[lang] && DICT[lang][key]) ?? DICT.ar[key] ?? key;
+  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  return s;
+}
+
+export function size(bytes) {
+  const gb = bytes / 2 ** 30;
+  const nf = new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { maximumFractionDigits: 1 });
+  return gb >= 1 ? t('size.gb', { n: nf.format(gb) }) : t('size.mb', { n: nf.format(Math.max(1, Math.round(bytes / 2 ** 20))) });
+}
+
+export function errText(e) {
+  const s = String(e || '');
+  const code = s.split(/[\n:]/)[0].trim();
+  const k = `err.${code}`;
+  return DICT[lang][k] ? t(k) : s.slice(0, 160) || t('err.generic');
+}

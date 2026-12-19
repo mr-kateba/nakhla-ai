@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nakhla AI</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="win">
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="tb-brand" data-tauri-drag-region>
+      <img src="assets/logos/ai.svg" alt="" draggable="false">
+      <span class="tb-name" data-tauri-drag-region data-t="app.name"></span>
+    </div>
+    <div class="tb-mid" id="tb-mid" data-tauri-drag-region></div>
+    <div class="tb-controls">
+      <button class="tb-btn" id="win-min" data-title="tb.min"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+      <button class="tb-btn" id="win-max" data-title="tb.max"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></button>
+      <button class="tb-btn tb-close" id="win-close" data-title="tb.close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+
+  <!-- First run: language → engine → model → welcome + tour -->
+  <section class="ob" id="ob" hidden>
+    <aside class="ob-rail">
+      <ol class="ob-steps" id="ob-steps">
+        <li data-step="lang"><i></i><span data-t="ob.step.lang"></span></li>
+        <li data-step="engine"><i></i><span data-t="ob.step.engine"></span></li>
+        <li data-step="model"><i></i><span data-t="ob.step.model"></span></li>
+        <li data-step="start"><i></i><span data-t="ob.step.start"></span></li>
+      </ol>
+      <button class="btn-ghost ob-skip" id="ob-skip" data-t="ob.skip"></button>
+    </aside>
+    <div class="ob-main">
+      <div class="ob-body" id="ob-body"></div>
+      <footer class="ob-foot" id="ob-foot">
+        <button class="btn btn-g" id="ob-back" data-t="ob.back"></button>
+        <span class="ob-note" id="ob-note"></span>
+        <button class="btn btn-p" id="ob-next" data-t="ob.next"></button>
+      </footer>
+    </div>
+  </section>
+
+  <div class="body" id="shell" hidden>
+    <nav class="side">
+      <button class="new-chat" id="new-chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-t="nav.new"></span></button>
+      <div class="side-h" data-t="nav.chats"></div>
+      <div class="chat-list" id="chat-list"></div>
+      <div class="side-nav">
+        <button class="nav" data-page="models"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span data-t="nav.models"></span></button>
+        <button class="nav" data-page="engines"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg><span data-t="nav.engines"></span></button>
+        <button class="nav" data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5"/></svg><span data-t="nav.settings"></span></button>
+      </div>
+      <div class="side-foot">
+        <div class="seg" id="mode-seg">
+          <button data-mode="simple" data-t="mode.simple"></button>
+          <button data-mode="advanced" data-t="mode.advanced"></button>
+        </div>
+        <button class="eng" id="eng-status"><i class="dot"></i><span></span></button>
+      </div>
+    </nav>
+    <main class="main" id="main"></main>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
