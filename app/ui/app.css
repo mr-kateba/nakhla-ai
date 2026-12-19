@@ -259,3 +259,31 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 
 /* Arrows point the way the text reads. */
 [dir=rtl] #send svg, [dir=rtl] .flip { transform: scaleX(-1); }
+
+/* Attachments */
+.comp-tools { display: flex; gap: 2px; align-self: flex-end; padding-bottom: 3px; }
+.comp-tools .icon-btn.on { color: var(--tx); background: var(--raised); }
+.attach-preview { max-width: 696px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.attach-preview:not(:empty) { margin-bottom: 8px; }
+.att { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 10px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); font-size: 13px; max-width: 280px; }
+.att svg { width: 15px; height: 15px; color: var(--mut); flex: none; }
+.att .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att .mt { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.att.img { padding: 0; height: 56px; width: 56px; position: relative; overflow: hidden; }
+.att.img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.att-x { width: 22px; height: 22px; display: grid; place-items: center; color: var(--mut); border-radius: var(--r); flex: none; }
+.att-x:hover { color: var(--tx); background: var(--hover); }
+.att.img .att-x { position: absolute; top: 2px; inset-inline-end: 2px; background: rgba(11, 11, 12, .8); }
+.att-x svg { width: 12px; height: 12px; }
+.msg-att { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.msg-att img { max-width: 220px; max-height: 160px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.chat.over .composer-in { border-color: var(--acc); }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; }
+.src { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 4px; border: 1px solid var(--line); border-radius: var(--r); color: var(--mut); font-size: 12.5px; max-width: 300px; }
+.src b { font: 600 11px var(--head); width: 20px; height: 20px; display: grid; place-items: center; background: var(--raised); border-radius: var(--r); flex: none; }
+.src span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.src:hover { color: var(--tx); border-color: var(--line2); }
+.msg-act { width: 26px; height: 26px; display: grid; place-items: center; color: var(--faint); border-radius: var(--r); }
+.msg-act:hover { color: var(--tx); background: var(--raised); }
+.msg-act svg { width: 14px; height: 14px; }
+.msg .info { align-items: center; }

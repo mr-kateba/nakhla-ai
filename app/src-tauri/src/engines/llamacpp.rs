@@ -149,14 +149,29 @@ pub fn install(dir: &Path, cuda_major: Option<u32>, cancel: &AtomicBool, progres
 }
 
 pub fn launch(exe: &Path, model: &Path, o: &StartOptions) -> (Launch, Connection) {
-    let port = crate::util::free_port();
-    let key = crate::util::random_hex(48);
+    // A fixed port and key when other programs may use the engine (Settings → Local API).
+    let port = o.port.filter(|p| std::net::TcpListener::bind(("127.0.0.1", *p)).is_ok()).unwrap_or_else(crate::util::free_port);
+    let key = o.api_key.clone().unwrap_or_else(|| crate::util::random_hex(48));
     let mut args: Vec<String> = vec!["-m".into(), model.to_string_lossy().into(), "--jinja".into(), "-c".into(), o.context_size.to_string(), "--host".into(), "127.0.0.1".into(), "--port".into(), port.to_string(), "--no-webui".into()];
     if o.gpu_layers >= 0 {
         args.extend(["-ngl".into(), o.gpu_layers.to_string()]);
     }
     if !o.kv_cache.is_empty() && o.kv_cache != "f16" {
         args.extend(["-ctk".into(), o.kv_cache.clone(), "-ctv".into(), o.kv_cache.clone()]);
+    }
+    // Pictures: the projector, a batch big enough for one image (~1100 tokens), and the vision
+    // part on the processor to keep ~300 MB of the card free (same as the Electron app).
+    if let Some(mm) = &o.mmproj {
+        args.extend(["--mmproj".into(), mm.to_string_lossy().into(), "-b".into(), "2048".into(), "-ub".into(), "1536".into(), "--no-mmproj-offload".into()]);
+    }
+    // Speculative decoding from text already in the chat (ngram): same answer, faster on repeats.
+    if o.speculative == "ngram" {
+        args.push("--spec-default".into());
+    }
+    // Sleep on idle: the model leaves the card after this many seconds without a request.
+    if o.idle_unload_min > 0 {
+        let secs = std::env::var("NAKHLA_AI_IDLE_SECONDS").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(o.idle_unload_min * 60);
+        args.extend(["--sleep-idle-seconds".into(), secs.to_string()]);
     }
     let launch = Launch {
         program: exe.to_path_buf(),
@@ -168,7 +183,7 @@ pub fn launch(exe: &Path, model: &Path, o: &StartOptions) -> (Launch, Connection
         start_timeout: Duration::from_secs(300),
     };
     let name = model.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    (launch, Connection { engine: "llamacpp".into(), base: format!("http://127.0.0.1:{port}/v1"), key: Some(key), model: name, model_id: String::new(), port })
+    (launch, Connection { engine: "llamacpp".into(), base: format!("http://127.0.0.1:{port}/v1"), key: Some(key), model: name, model_id: String::new(), port, vision: false })
 }
 
 #[cfg(test)]
@@ -204,7 +219,7 @@ mod tests {
     }
     #[test]
     fn launch_keeps_key_out_of_args() {
-        let (l, c) = launch(Path::new("C:/e/llama-server.exe"), Path::new("C:/m/Qwen3.5-0.8B-Q4_K_M.gguf"), &StartOptions { context_size: 4096, gpu_layers: -1, kv_cache: "q8_0".into(), cuda_major: Some(13) });
+        let (l, c) = launch(Path::new("C:/e/llama-server.exe"), Path::new("C:/m/Qwen3.5-0.8B-Q4_K_M.gguf"), &StartOptions { context_size: 4096, gpu_layers: -1, kv_cache: "q8_0".into(), cuda_major: Some(13), ..Default::default() });
         assert!(!l.args.iter().any(|a| a == c.key.as_deref().unwrap()));
         assert!(l.args.contains(&"-ctk".to_string()) && !l.args.contains(&"-ngl".to_string()));
         assert_eq!(c.model, "Qwen3.5-0.8B-Q4_K_M");

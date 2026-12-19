@@ -2,11 +2,14 @@ mod chat;
 mod chats;
 mod download;
 mod engines;
+mod features;
 mod hardware;
+mod knowledge;
 mod migrate;
 mod models;
 mod settings;
 mod util;
+mod web;
 
 use engines::{Manager, StartOptions};
 use models::Downloads;
@@ -18,16 +21,18 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager as _, State};
 
 pub struct App {
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     settings: Mutex<Settings>,
     hw: Mutex<Option<hardware::Hardware>>,
-    engines: Arc<Manager>,
+    pub(crate) engines: Arc<Manager>,
     downloads: Arc<Downloads>,
     chat_cancel: Mutex<Arc<AtomicBool>>,
+    pub(crate) embedder: knowledge::Embedder,
+    pub(crate) kb_cancel: Arc<AtomicBool>,
 }
 
 impl App {
-    fn settings(&self) -> Settings {
+    pub(crate) fn settings(&self) -> Settings {
         self.settings.lock().unwrap().clone()
     }
     fn settings_file(&self) -> PathBuf {
@@ -43,7 +48,7 @@ impl App {
     fn models_dir(&self) -> PathBuf {
         self.dir.join("models")
     }
-    fn model_dirs(&self) -> Vec<PathBuf> {
+    pub(crate) fn model_dirs(&self) -> Vec<PathBuf> {
         let mut v = vec![self.models_dir()];
         v.extend(self.settings().model_dirs.iter().map(PathBuf::from));
         v
@@ -51,15 +56,44 @@ impl App {
     fn local_models(&self) -> Vec<models::LocalFile> {
         models::scan(&self.model_dirs(), &models::catalog())
     }
-    /// A catalog id or "file:<path>" to a GGUF path on disk.
-    fn model_path(&self, model: &str) -> Option<PathBuf> {
-        if let Some(p) = model.strip_prefix("file:") {
-            return Some(PathBuf::from(p)).filter(|p| p.exists());
-        }
-        self.local_models().into_iter().find(|f| f.catalog_id.as_deref() == Some(model)).map(|f| PathBuf::from(f.path))
-    }
     fn offscreen() -> bool {
         std::env::var_os("NAKHLA_AI_OFFSCREEN").is_some()
+    }
+
+    /// Starts an engine with a model: llama.cpp / KoboldCpp get the GGUF path (and its vision
+    /// projector), the others the model name. An empty model only installs the GGUF engines.
+    fn start_engine(&self, engine: String, model_id: String) -> Result<(), String> {
+        let s = self.settings();
+        let hw = self.hw();
+        let local = self.local_models();
+        let file = if let Some(p) = model_id.strip_prefix("file:") {
+            local.iter().find(|f| f.path == p).cloned()
+        } else {
+            local.iter().find(|f| f.catalog_id.as_deref() == Some(model_id.as_str())).cloned()
+        };
+        let opts = StartOptions {
+            context_size: s.context_size,
+            gpu_layers: s.gpu_layers,
+            kv_cache: s.kv_cache.clone(),
+            cuda_major: hw.gpu.as_ref().map(|g| g.cuda_major),
+            mmproj: file.as_ref().and_then(|f| f.mmproj.clone()).map(PathBuf::from),
+            speculative: s.speculative.clone(),
+            idle_unload_min: s.idle_unload_min,
+            api_key: s.api_enabled.then(|| s.api_key.clone()).filter(|k| !k.is_empty()),
+            port: s.api_enabled.then_some(s.api_port),
+        };
+        match engine.as_str() {
+            "llamacpp" | "koboldcpp" => {
+                if model_id.is_empty() {
+                    self.engines.install_bg(engine, opts.cuda_major);
+                    return Ok(());
+                }
+                let f = file.ok_or("model-missing")?;
+                self.engines.start(engine, model_id, f.path, opts);
+            }
+            _ => self.engines.start(engine, model_id.clone(), model_id, opts),
+        }
+        Ok(())
     }
 }
 
@@ -109,26 +143,7 @@ fn engine_install(st: S, id: String) {
 #[tauri::command]
 fn engine_start(st: S, engine: Option<String>, model: Option<String>) -> Result<(), String> {
     let s = st.settings();
-    let engine = engine.unwrap_or(s.engine.clone());
-    let model_id = model.unwrap_or(s.model.clone());
-    let hw = st.hw();
-    let opts = StartOptions { context_size: s.context_size, gpu_layers: s.gpu_layers, kv_cache: s.kv_cache.clone(), cuda_major: hw.gpu.as_ref().map(|g| g.cuda_major) };
-    let target = match engine.as_str() {
-        "llamacpp" | "koboldcpp" => {
-            if model_id.is_empty() {
-                String::new() // the engine is installed but nothing is loaded
-            } else {
-                st.model_path(&model_id).ok_or("model-missing")?.to_string_lossy().into_owned()
-            }
-        }
-        _ => model_id.clone(),
-    };
-    if target.is_empty() && matches!(engine.as_str(), "llamacpp" | "koboldcpp") {
-        st.engines.install_bg(engine, opts.cuda_major);
-        return Ok(());
-    }
-    st.engines.start(engine, model_id, target, opts);
-    Ok(())
+    st.start_engine(engine.unwrap_or(s.engine), model.unwrap_or(s.model))
 }
 
 #[tauri::command]
@@ -244,7 +259,7 @@ fn chat_rename(st: S, id: String, title: String) -> Result<(), String> {
 
 /// Streams a reply as `chat-delta` events, then `chat-done` with speed and any error.
 #[tauri::command]
-fn chat_send(app: AppHandle, st: S, id: String, messages: Vec<Value>) -> Result<(), String> {
+fn chat_send(app: AppHandle, st: S, id: String, messages: Vec<Value>, system: Option<String>) -> Result<(), String> {
     let conn = st.engines.connection().ok_or("engine-not-ready")?;
     let s = st.settings();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -252,9 +267,14 @@ fn chat_send(app: AppHandle, st: S, id: String, messages: Vec<Value>) -> Result<
     let entry = models::catalog().into_iter().find(|m| m.id == conn.model_id);
     let sampling = entry.as_ref().map(|m| m.sampling.clone()).unwrap_or(Value::Null);
     // Thinking only when the model is made for it and the user turned it on (like the Electron app).
-    let thinking = (conn.engine == "llamacpp").then(|| s.thinking && entry.as_ref().is_some_and(|m| m.thinking));
-    let mut msgs = vec![json!({"role": "system", "content": s.system_prompt})];
-    msgs.extend(messages.into_iter().filter(|m| m["role"] == "user" || m["role"] == "assistant").map(|m| json!({"role": m["role"], "content": m["content"]})));
+    let thinking = (conn.engine == "llamacpp" || conn.engine == "koboldcpp").then(|| s.thinking && entry.as_ref().is_some_and(|m| m.thinking));
+    let system = system.filter(|x| !x.trim().is_empty()).unwrap_or(s.system_prompt.clone());
+    let mut msgs = vec![json!({"role": "system", "content": system})];
+    // Content is text or OpenAI parts (text + image_url); pictures only reach a model that can see.
+    msgs.extend(messages.into_iter().filter(|m| m["role"] == "user" || m["role"] == "assistant").map(|m| {
+        let c = if m["content"].is_array() && !conn.vision { json!(m["content"][0]["text"].as_str().unwrap_or("")) } else { m["content"].clone() };
+        json!({"role": m["role"], "content": c})
+    }));
     std::thread::spawn(move || {
         let req = chat::Request { base: &conn.base, key: conn.key.as_deref(), model: &conn.model, messages: msgs, temperature: s.temperature, sampling, thinking };
         let r = chat::stream(req, &cancel, |d| {
@@ -333,15 +353,20 @@ pub fn run() {
         }
     }
     let engines = Manager::new(dir.clone());
-    let app_state = Arc::new(App { dir: dir.clone(), settings: Mutex::new(s), hw: Mutex::new(None), engines: engines.clone(), downloads: Arc::new(Downloads::default()), chat_cancel: Mutex::new(Arc::new(AtomicBool::new(false))) });
+    // An engine left running by a crash of the app (same PID and start time only).
+    engines.cleanup_orphan();
+    let downloads = Arc::new(Downloads::load(dir.join("downloads.json"), &dir.join("models")));
+    let app_state = Arc::new(App { dir: dir.clone(), settings: Mutex::new(s), hw: Mutex::new(None), engines: engines.clone(), downloads, chat_cancel: Mutex::new(Arc::new(AtomicBool::new(false))), embedder: knowledge::Embedder::default(), kb_cancel: Arc::new(AtomicBool::new(false)) });
     let st2 = app_state.clone();
     let on_exit = engines.clone();
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             app_info, get_settings, set_settings, hardware, engines_overview, engine_install, engine_start, engine_stop, engine_state, engine_crash_test,
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
-            chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install
+            chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
+            features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -365,15 +390,7 @@ pub fn run() {
                 st3.hw();
                 let s = st3.settings();
                 if s.onboarded && !s.model.is_empty() && std::env::var_os("NAKHLA_AI_NO_AUTOSTART").is_none() {
-                    let hw = st3.hw();
-                    let opts = StartOptions { context_size: s.context_size, gpu_layers: s.gpu_layers, kv_cache: s.kv_cache.clone(), cuda_major: hw.gpu.map(|g| g.cuda_major) };
-                    let target = match s.engine.as_str() {
-                        "llamacpp" | "koboldcpp" => st3.model_path(&s.model).map(|p| p.to_string_lossy().into_owned()),
-                        _ => Some(s.model.clone()),
-                    };
-                    if let Some(t) = target {
-                        st3.engines.start(s.engine.clone(), s.model.clone(), t, opts);
-                    }
+                    let _ = st3.start_engine(s.engine.clone(), s.model.clone());
                 }
             });
             Ok(())

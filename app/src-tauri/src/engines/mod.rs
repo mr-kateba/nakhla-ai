@@ -60,6 +60,8 @@ pub struct Connection {
     pub model: String, // the name sent in each request
     pub model_id: String,
     pub port: u16,
+    /// The model was started with its vision projector: messages may carry pictures.
+    pub vision: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -275,7 +277,7 @@ impl Manager {
                 if external_models(engine).is_none() {
                     return Err(format!("{engine}-not-running"));
                 }
-                let conn = Connection { engine: engine.into(), base: format!("{base}/v1"), key: None, model: model.into(), model_id: model_id.into(), port: 0 };
+                let conn = Connection { engine: engine.into(), base: format!("{base}/v1"), key: None, model: model.into(), model_id: model_id.into(), port: 0, vision: false };
                 *self.conn.lock().unwrap() = Some(conn);
                 self.update(|s| s.phase = "ready".into());
                 return Ok(());
@@ -286,6 +288,7 @@ impl Manager {
             return Ok(());
         }
         conn.model_id = model_id.into();
+        conn.vision = opts.mmproj.is_some() && engine != "magnitude";
         if engine == "magnitude" {
             conn.model = model.into();
         }
@@ -336,8 +339,25 @@ impl Manager {
         // Copy the reader threads' lines into the manager log from time to time.
         *LOG_SINK.lock().unwrap() = Some(shared);
         self.push_log(format!("nakhla: started {} (pid {})", l.program.display(), child.id()));
+        // Remembered so a crash of the app does not leave the engine running (cleanup_orphan).
+        let pid = child.id();
+        let _ = crate::util::write_json(&self.dir.join("engines").join("running.json"), &json!({"pid": pid, "started": crate::util::process_start_time(pid), "program": l.program}));
         *self.child.lock().unwrap() = Some(child);
         Ok(())
+    }
+
+    /// An engine left running by an app that crashed or was killed: stop it, but only when that
+    /// PID is still the very process we started (same start time).
+    pub fn cleanup_orphan(&self) -> bool {
+        let f = self.dir.join("engines").join("running.json");
+        let v: Value = crate::util::read_json(&f);
+        let _ = std::fs::remove_file(&f);
+        let (Some(pid), Some(started)) = (v["pid"].as_u64(), v["started"].as_u64()) else { return false };
+        if crate::util::process_start_time(pid as u32) != Some(started) {
+            return false;
+        }
+        crate::util::kill_tree(pid as u32);
+        true
     }
 
     fn drain_log(&self) {
@@ -420,6 +440,7 @@ impl Manager {
     fn stop_process(&self) {
         if let Some(mut c) = self.child.lock().unwrap().take() {
             crate::util::kill_child(&mut c);
+            let _ = std::fs::remove_file(self.dir.join("engines").join("running.json"));
         }
         *self.conn.lock().unwrap() = None;
     }
@@ -457,6 +478,15 @@ pub struct StartOptions {
     pub gpu_layers: i32,
     pub kv_cache: String,
     pub cuda_major: Option<u32>,
+    /// Vision projector next to the model: the chat can send pictures.
+    pub mmproj: Option<PathBuf>,
+    /// Speculative decoding: "off" | "ngram" (no extra model).
+    pub speculative: String,
+    /// Minutes without a request before the model leaves memory (0 = never).
+    pub idle_unload_min: u32,
+    /// Local API for other programs: a fixed key and port instead of random ones.
+    pub api_key: Option<String>,
+    pub port: Option<u16>,
 }
 
 pub fn external_base(id: &str) -> String {

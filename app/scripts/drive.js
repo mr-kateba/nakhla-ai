@@ -17,6 +17,7 @@ const PORT = 9341;
   const data = path.resolve(process.env.NAKHLA_AI_TEST_DATA || `D:/Tests/nakhla-ai/${steps[0] || 'run'}`);
   fs.mkdirSync(data, { recursive: true });
   // Every run starts as a first run; downloaded engines and models are kept between runs.
+  for (const d of ["knowledge"]) fs.rmSync(path.join(data, d), { recursive: true, force: true });
   for (const f of ['settings.json', 'migration.json']) fs.rmSync(path.join(data, f), { force: true });
   for (const d of ['chats', 'imported']) fs.rmSync(path.join(data, d), { recursive: true, force: true });
   const ctx = { data, root, wait, env: {} };

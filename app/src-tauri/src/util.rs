@@ -78,6 +78,28 @@ pub fn run_capture(mut cmd: Command, timeout: Duration) -> (bool, String) {
     (ok, text)
 }
 
+/// When the process started (FILETIME ticks); with the PID it identifies one process for sure,
+/// because PIDs are reused.
+pub fn process_start_time(pid: u32) -> Option<u64> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::{CloseHandle, FILETIME};
+        use windows_sys::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let z = || FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+        let (mut c, mut e, mut k, mut u) = (z(), z(), z(), z());
+        let ok = GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u) != 0;
+        CloseHandle(h);
+        if ok {
+            return Some(((c.dwHighDateTime as u64) << 32) | c.dwLowDateTime as u64);
+        }
+    }
+    None
+}
+
 /// Stops a process we started and everything it started (only ever called with our own PIDs).
 pub fn kill_tree(pid: u32) {
     let _ = hidden("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).stdout(Stdio::null()).stderr(Stdio::null()).status();

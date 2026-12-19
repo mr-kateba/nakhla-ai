@@ -2,12 +2,86 @@
 import { invoke, listen, h, svg, ICON, progress, toast } from './api.js';
 import { t, errText, size } from './i18n.js';
 import { render as md } from './md.js';
+import { kindOf, extractFile, imageDataUrl } from './docs.js';
 
 const C = { chat: null, streaming: null, list: [], engine: null, dl: {} };
 const $ = (id) => document.getElementById(id);
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`);
 
-export const chatState = () => ({ chat: C.chat, streaming: Boolean(C.streaming), engine: C.engine });
+export const chatState = () => ({ chat: C.chat, streaming: Boolean(C.streaming), engine: C.engine, pending: C.pending });
+
+// Other modules add buttons to the composer / chat header and context to each request.
+const hooks = [];
+export const onChatShown = (f) => hooks.push(f);
+const contextProviders = [];
+export const addContextProvider = (f) => contextProviders.push(f);
+// The base instructions (personas.js replaces it with the chosen persona's).
+let systemBase = (s) => s.system_prompt;
+export const setSystemBase = (f) => (systemBase = f);
+
+// ---- attachments (ported from the Electron chat page) ----
+C.pending = { files: [], images: [] };
+const MAX_IMAGES = 4;
+const MAX_FILES = 5;
+const CHARS_PER_TOKEN = 3;
+const FILE_SHARE = 0.6;
+
+export async function addAttachments(list) {
+  for (const f of list) {
+    const kind = kindOf(f.name);
+    try {
+      if (kind === 'image') {
+        if (C.pending.images.length >= MAX_IMAGES) throw new Error('too-many');
+        C.pending.images.push(await imageDataUrl(f));
+      } else {
+        if (C.pending.files.length >= MAX_FILES) throw new Error('too-many');
+        const note = { name: f.name, loading: true };
+        C.pending.files.push(note);
+        paintPending();
+        try {
+          Object.assign(note, await extractFile(f), { loading: false });
+        } catch (e) {
+          C.pending.files.splice(C.pending.files.indexOf(note), 1);
+          throw e;
+        }
+      }
+    } catch (e) {
+      toast(`${f.name}: ${errText(e.message || e)}`, true);
+    }
+    paintPending();
+  }
+}
+
+function paintPending() {
+  const box = $('attach-preview');
+  if (!box) return;
+  box.replaceChildren();
+  C.pending.images.forEach((url, i) => box.append(h('div', { class: 'att img' }, h('img', { src: url, alt: '' }), h('button', { class: 'att-x', title: t('chat.remove'), onclick: () => (C.pending.images.splice(i, 1), paintPending()) }, svg(ICON.x)))));
+  C.pending.files.forEach((f, i) => box.append(h('div', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', text: f.name }), h('span', { class: 'mt n', text: f.loading ? '…' : f.pages ? t('chat.pages', { n: f.pages }) : t('chat.chars', { n: f.chars.toLocaleString('en') }) }), h('button', { class: 'att-x', title: t('chat.remove'), onclick: () => (C.pending.files.splice(i, 1), paintPending()) }, svg(ICON.x)))));
+}
+
+// Attached files go before the question, each inside <file> tags, cut to their share of the context.
+function withFiles(m, fileBudget) {
+  if (!m.files || !m.files.length) return m.content;
+  const per = Math.floor(fileBudget / m.files.length);
+  const blocks = m.files.map((f) => {
+    const cut = f.text.length > per;
+    return `<file name="${f.name.replace(/"/g, "'")}">\n${cut ? f.text.slice(0, per) : f.text}${cut ? `\n${t('chat.fileCut')}` : ''}\n</file>`;
+  });
+  return `${blocks.join('\n\n')}\n\n${m.content || t('chat.summarizeFile')}`;
+}
+
+// OpenAI content: text, or text + image parts (only the user's own pictures, only when the
+// running model can see; otherwise a note, so a model without vision never gets images).
+function apiContent(m, fileBudget, vision) {
+  const text = withFiles(m, fileBudget);
+  const images = m.role === 'user' && vision ? m.images || [] : [];
+  if (!images.length) {
+    if (m.images && m.images.length && !text) return t('chat.imageNotSeen');
+    return text;
+  }
+  return [{ type: 'text', text: text || t('chat.describeImage') }, ...images.map((url) => ({ type: 'image_url', image_url: { url } }))];
+}
 
 listen('chat-delta', (d) => {
   const s = C.streaming;
@@ -87,8 +161,31 @@ export async function showChat(main) {
     }
   });
   btn.addEventListener('click', () => (C.streaming ? invoke('chat_stop') : send()));
-  const comp = h('div', { class: 'composer' }, h('div', { id: 'banner' }), h('div', { class: 'composer-in' }, ta, btn));
-  main.replaceChildren(h('section', { class: 'chat' }, head, msgs, comp));
+  // Attachments: files (text, PDF, Word) and pictures, by button or by dropping them on the chat.
+  const input = h('input', { type: 'file', id: 'file-input', multiple: true, hidden: true, accept: '.pdf,.docx,.txt,.md,.csv,.json,.html,.xml,.py,.js,.ts,.rs,.c,.cpp,.cs,.java,.go,.sql,.log,.png,.jpg,.jpeg,.webp,.gif,.bmp' });
+  input.addEventListener('change', () => {
+    addAttachments([...input.files]);
+    input.value = '';
+  });
+  const attach = h('button', { class: 'icon-btn', id: 'btn-attach', title: t('chat.attach'), 'aria-label': t('chat.attach'), onclick: () => input.click() }, svg(ICON.clip));
+  const tools = h('div', { class: 'comp-tools', id: 'comp-tools' }, attach);
+  const comp = h('div', { class: 'composer' }, h('div', { id: 'banner' }), h('div', { class: 'attach-preview', id: 'attach-preview' }), h('div', { class: 'composer-in' }, tools, ta, btn), input);
+  const section = h('section', { class: 'chat' }, head, msgs, comp);
+  section.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    section.classList.add('over');
+  });
+  section.addEventListener('dragleave', (e) => {
+    if (e.target === section) section.classList.remove('over');
+  });
+  section.addEventListener('drop', (e) => {
+    e.preventDefault();
+    section.classList.remove('over');
+    addAttachments([...e.dataTransfer.files]);
+  });
+  main.replaceChildren(section);
+  paintPending();
+  hooks.forEach((f) => f(tools, head));
   paint();
   paintBanner();
   ta.focus();
@@ -109,16 +206,27 @@ function msgEl(m, live) {
     if (live) tx.append(h('span', { class: 'caret' }));
   }
   const kids = [];
+  if (m.role === 'user' && ((m.files && m.files.length) || (m.images && m.images.length))) {
+    kids.push(h('div', { class: 'msg-att' }, ...(m.images || []).map((url) => h('img', { src: url, alt: '' })), ...(m.files || []).map((f) => h('span', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', text: f.name })))));
+  }
   if (m.reasoning) kids.push(h('details', { class: 'think', open: live && !m.content ? true : null }, h('summary', { text: t('chat.thinking') }), h('div', { text: m.reasoning })));
   kids.push(tx);
+  if (Array.isArray(m.sources) && m.sources.length) {
+    kids.push(h('div', { class: 'sources' }, ...m.sources.map((s, i) => (s.url ? h('button', { class: 'src', onclick: () => invoke('open_url', { url: s.url }), title: s.url }, h('b', { class: 'n', text: String(i + 1) }), h('span', { text: s.title || s.url })) : h('span', { class: 'src' }, h('b', { class: 'n', text: String(i + 1) }), h('span', { text: s.title || s.file || '' }))))));
+  }
   const info = [];
   if (m.error) info.push(h('span', { class: 'err', text: t('chat.err', { e: errText(m.error) }) }));
   if (m.stopped) info.push(h('span', { text: t('chat.stopped') }));
   if (m.timings && m.timings.predicted_per_second) info.push(h('span', { class: 'n', text: t('chat.tps', { n: m.timings.predicted_per_second.toFixed(1) }) }));
   if (m.model) info.push(h('span', { class: 'ltr', text: m.model }));
+  if (!live && m.role === 'assistant' && m.content) msgActions.forEach((f) => info.push(f(m)));
   if (info.length) kids.push(h('div', { class: 'info' }, info));
   return h('div', { class: `msg ${m.role}${m.error && !m.content ? ' error' : ''}` }, kids);
 }
+
+// Buttons under each finished reply (copy, read aloud, translate…), added by other modules.
+const msgActions = [(m) => h('button', { class: 'msg-act', title: t('chat.copy'), 'aria-label': t('chat.copy'), onclick: () => navigator.clipboard.writeText(m.content).then(() => toast(t('chat.copied'))) }, svg(ICON.copy))];
+export const addMessageAction = (f) => msgActions.push(f);
 
 function paint() {
   const box = $('msgs');
@@ -177,7 +285,7 @@ async function paintBanner() {
 async function save() {
   if (!C.chat) return;
   const first = C.chat.messages.find((m) => m.role === 'user');
-  if (!C.chat.title && first) C.chat.title = first.content.slice(0, 60);
+  if (!C.chat.title && first) C.chat.title = (first.content || (first.files && first.files[0] && first.files[0].name) || t('chat.untitled')).slice(0, 60);
   try {
     const saved = await invoke('chat_save', { chat: C.chat });
     C.chat.updatedAt = saved.updatedAt;
@@ -187,10 +295,12 @@ async function save() {
   refreshList();
 }
 
-export async function send() {
+export async function send(opts = {}) {
   const ta = $('composer');
   const text = ta.value.trim();
-  if (!text || C.streaming) return;
+  const files = C.pending.files.filter((f) => !f.loading);
+  const images = C.pending.images.slice();
+  if ((!text && !files.length && !images.length) || C.streaming) return;
   const st = await invoke('engine_state');
   C.engine = st;
   if (st.phase !== 'ready') {
@@ -200,16 +310,36 @@ export async function send() {
   }
   ta.value = '';
   ta.style.height = 'auto';
+  C.pending = { files: [], images: [] };
+  paintPending();
   if (!C.chat) C.chat = { id: newId(), title: '', messages: [] };
-  C.chat.messages.push({ role: 'user', content: text });
+  const user = { role: 'user', content: text };
+  if (files.length) user.files = files.map(({ name, kind, text: ft, chars, pages }) => ({ name, kind, text: ft, chars, pages }));
+  if (images.length) user.images = images;
+  C.chat.messages.push(user);
   const msg = { role: 'assistant', content: '', reasoning: '' };
-  const history = C.chat.messages.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content }));
   C.chat.messages.push(msg);
   C.streaming = { chatId: C.chat.id, msg };
   paint();
   await save();
   try {
-    await invoke('chat_send', { id: C.chat.id, messages: history });
+    // Extra context for this question (knowledge library, web search…) and its sources.
+    const settings = await invoke('get_settings');
+    const extra = [];
+    for (const p of contextProviders) {
+      const r = await p(text, settings, opts).catch(() => null);
+      if (r && r.system) extra.push(r.system);
+      if (r && r.sources && r.sources.length) msg.sources = (msg.sources || []).concat(r.sources);
+    }
+    const vision = Boolean(st.connection && st.connection.vision);
+    const fileBudget = Math.floor(settings.context_size * CHARS_PER_TOKEN * FILE_SHARE);
+    const history = C.chat.messages.slice(0, -1).filter((m) => !m.error).map((m) => ({ role: m.role, content: apiContent(m, fileBudget, vision) }));
+    // The instructions: the chosen persona's (or the user's own), the remembered facts, then context.
+    let system = systemBase(settings);
+    const memory = settings.memory_enabled ? settings.memory || [] : [];
+    if (memory.length) system += `\n\n${t('mem.context')}\n${memory.map((m) => `- ${m.text}`).join('\n')}`;
+    if (extra.length) system += `\n\n${extra.join('\n\n')}`;
+    await invoke('chat_send', { id: C.chat.id, messages: history, system });
   } catch (e) {
     msg.error = String(e);
     C.streaming = null;

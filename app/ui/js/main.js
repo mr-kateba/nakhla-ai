@@ -3,6 +3,8 @@ import { t, setLang, DICT, errText } from './i18n.js';
 import { openOnboarding, wireOnboarding, onboardingState, obTest } from './onboarding.js';
 import { showChat, refreshList, openChat, chatState, send } from './chat.js';
 import { showModels, showEngines, showSettings } from './pages.js';
+import { showLibrary } from './kb.js';
+import './web.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';
@@ -14,6 +16,7 @@ async function go(p) {
   if (p === 'chat') await showChat(main);
   else if (p === 'models') await showModels(main);
   else if (p === 'engines') await showEngines(main);
+  else if (p === 'library') await showLibrary(main);
   else if (p === 'settings') await showSettings(main, { reopenOnboarding, applyMode });
   refreshList();
 }
@@ -78,7 +81,9 @@ async function boot() {
 }
 
 // Hooks for the off-screen test harness (scripts/drive.js).
-window.nakhla = { go, relabel, refreshChats: refreshList, onboarding: onboardingState, ob: obTest, chat: chatState, send, dict: DICT, invoke, ready: true, page: () => page };
+window.nakhla = { go, relabel, refreshChats: refreshList, onboarding: onboardingState, ob: obTest, chat: chatState, send, dict: DICT, invoke, ready: true, page: () => page,
+  // Tests: leave the first-run steps without choosing anything.
+  skipSetup: async () => { await invoke('set_settings', { patch: { onboarded: true } }); $('ob').hidden = true; $('shell').hidden = false; await relabel(); await go('chat'); } };
 
 boot().catch((e) => {
   document.body.append(String(e));

@@ -181,7 +181,7 @@ pub fn launch(dir: &Path) -> Result<(Launch, Connection), String> {
         // The first start measures the card and can take minutes.
         start_timeout: Duration::from_secs(360),
     };
-    Ok((launch, Connection { engine: "magnitude".into(), base: format!("http://127.0.0.1:{port}/inference/v1"), key: None, model: String::new(), model_id: String::new(), port }))
+    Ok((launch, Connection { engine: "magnitude".into(), base: format!("http://127.0.0.1:{port}/inference/v1"), key: None, model: String::new(), model_id: String::new(), port, vision: false }))
 }
 
 /// One CLI command against the running server, answered as JSON.

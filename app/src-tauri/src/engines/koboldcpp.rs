@@ -58,6 +58,9 @@ pub fn launch(exe: &Path, model: &Path, o: &StartOptions) -> (Launch, Connection
     if o.cuda_major.is_some() {
         args.push("--usecuda".into());
     }
+    if let Some(mm) = &o.mmproj {
+        args.extend(["--mmproj".into(), mm.to_string_lossy().into()]);
+    }
     let launch = Launch {
         program: exe.to_path_buf(),
         args,
@@ -68,7 +71,7 @@ pub fn launch(exe: &Path, model: &Path, o: &StartOptions) -> (Launch, Connection
         start_timeout: Duration::from_secs(420),
     };
     let name = model.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    (launch, Connection { engine: "koboldcpp".into(), base: format!("http://127.0.0.1:{port}/v1"), key: None, model: name, model_id: String::new(), port })
+    (launch, Connection { engine: "koboldcpp".into(), base: format!("http://127.0.0.1:{port}/v1"), key: None, model: name, model_id: String::new(), port, vision: false })
 }
 
 #[cfg(test)]

@@ -29,10 +29,15 @@ pub fn map_settings(old: &Value, s: &mut Settings, from: &Path) {
     if let Some(l) = old["language"].as_str() {
         patch["lang"] = json!(l);
     }
-    for (a, b) in [("contextSize", "context_size"), ("gpuLayers", "gpu_layers"), ("kvCache", "kv_cache"), ("temperature", "temperature"), ("memory", "memory")] {
+    for (a, b) in [("contextSize", "context_size"), ("gpuLayers", "gpu_layers"), ("kvCache", "kv_cache"), ("temperature", "temperature"), ("memory", "memory"),
+        ("memoryEnabled", "memory_enabled"), ("webSearch", "web_search"), ("kbInChat", "kb_in_chat"), ("idleUnloadMin", "idle_unload_min"), ("theme", "theme"),
+        ("voiceLang", "voice_lang"), ("quickEnabled", "quick_enabled"), ("agentMode", "agent_mode"), ("mcpServers", "mcp_servers"), ("tasks", "tasks")] {
         if !old[a].is_null() || a == "temperature" {
             patch[b] = old[a].clone();
         }
+    }
+    if old["speculative"].as_str().is_some_and(|v| v != "off") {
+        patch["speculative"] = json!("ngram"); // the draft-model mode is not ported; ngram needs no extra model
     }
     let lang = old["language"].as_str().unwrap_or("ar");
     if let Some(p) = old["systemPrompt"].as_str().filter(|p| *p != default_prompt(lang)) {
@@ -59,6 +64,22 @@ pub fn map_settings(old: &Value, s: &mut Settings, from: &Path) {
             s.model_dirs.push(m);
         }
     }
+}
+
+fn link_dir(from: &Path, to: &Path) -> usize {
+    let mut n = 0;
+    let Ok(rd) = std::fs::read_dir(from) else { return 0 };
+    let _ = std::fs::create_dir_all(to);
+    for e in rd.flatten() {
+        let p = e.path();
+        let dest = to.join(e.file_name());
+        if p.is_dir() {
+            n += link_dir(&p, &dest);
+        } else if dest.exists() || std::fs::hard_link(&p, &dest).is_ok() || std::fs::copy(&p, &dest).is_ok() {
+            n += 1;
+        }
+    }
+    n
 }
 
 fn copy_dir(from: &Path, to: &Path) -> usize {
@@ -101,12 +122,24 @@ pub fn run(from: &Path, data: &Path, s: &mut Settings) -> Value {
         let _ = std::fs::create_dir_all(&imported);
         extra += std::fs::copy(from.join("personas.json"), imported.join("personas.json")).is_ok() as usize;
     }
-    extra += copy_dir(&from.join("knowledge"), &imported.join("knowledge"));
+    // The knowledge library index has the same format: used in place of an empty one.
+    if !data.join("knowledge").join("index.json").exists() {
+        extra += copy_dir(&from.join("knowledge"), &data.join("knowledge"));
+    }
+    // Magnitude's downloaded models: hard links into the new Magnitude home (same drive: no
+    // extra space, the old files are not changed), copies across drives.
+    let mag_from = from.join("magnitude").join("home").join(".magnitude");
+    let mag_to = data.join("engines").join("magnitude").join("home").join(".magnitude");
+    let magnitude_files = link_dir(&mag_from.join("models").join("hub"), &mag_to.join("models").join("hub"));
+    if mag_from.join("state").join("models.json").exists() && !mag_to.join("state").join("models.json").exists() {
+        let _ = std::fs::create_dir_all(mag_to.join("state"));
+        let _ = std::fs::copy(mag_from.join("state").join("models.json"), mag_to.join("state").join("models.json"));
+    }
     let models = crate::models::scan(&s.model_dirs.iter().map(PathBuf::from).collect::<Vec<_>>(), &crate::models::catalog());
     let summary = json!({
         "from": from, "at": crate::util::now_ms(), "chats": chats, "models": models.len(),
         "model_ids": models.iter().filter_map(|m| m.catalog_id.clone()).collect::<Vec<_>>(),
-        "other_files": extra, "lang": s.lang, "engine": s.engine, "model": s.model,
+        "other_files": extra, "magnitude_files": magnitude_files, "lang": s.lang, "engine": s.engine, "model": s.model,
     });
     let _ = crate::util::write_json(&data.join("migration.json"), &summary);
     summary
@@ -129,6 +162,9 @@ mod tests {
         std::fs::write(snap.join("Qwen3.5-0.8B-Q4_K_M.gguf"), b"gguf").unwrap();
         std::fs::create_dir_all(old.join("knowledge")).unwrap();
         std::fs::write(old.join("knowledge/index.json"), b"{}").unwrap();
+        let hub = old.join("magnitude/home/.magnitude/models/hub/models--org--m/blobs");
+        std::fs::create_dir_all(&hub).unwrap();
+        std::fs::write(hub.join("abc"), b"weights").unwrap();
 
         let mut s = Settings::default();
         let r = run(&old, &data, &mut s);
@@ -136,7 +172,9 @@ mod tests {
         assert_eq!(r["model_ids"], json!(["qwen3.5-0.8b"]));
         assert_eq!((s.lang.as_str(), s.context_size, s.model.as_str()), ("en", 65536, "qwen3.5-0.8b"));
         assert_eq!(s.system_prompt, default_prompt("en"));
-        assert!(data.join("imported/knowledge/index.json").exists());
+        assert!(data.join("knowledge/index.json").exists());
+        assert_eq!(r["magnitude_files"], 1);
+        assert_eq!(std::fs::read(data.join("engines/magnitude/home/.magnitude/models/hub/models--org--m/blobs/abc")).unwrap(), b"weights");
         assert!(done(&data));
         assert!(!serde_json::to_string(&s).unwrap().contains("secret"));
         // The old folder is untouched.

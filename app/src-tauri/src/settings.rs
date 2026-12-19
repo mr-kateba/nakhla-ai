@@ -32,8 +32,29 @@ pub struct Settings {
     pub thinking: bool,         // think before answering (models that can)
     pub system_prompt: String,
     pub model_dirs: Vec<String>, // extra folders scanned for GGUF files (e.g. the Electron app's models)
-    pub memory: Vec<Value>,     // facts kept from the Electron app ([{id, text}]), used in a later phase
+    pub memory: Vec<Value>,     // facts about the user ([{id, text, auto?}]), same shape as the Electron app
+    pub memory_enabled: bool,   // add the facts to every chat
+    pub persona: String,        // the chosen persona id ("general" = none)
+    pub speculative: String,    // "off" | "ngram"
+    pub idle_unload_min: u32,   // 0, 5, 15, 30, 60
+    pub api_enabled: bool,      // other programs on this computer may use the engine
+    pub api_key: String,        // fixed key for them (48 hex)
+    pub api_port: u16,
+    pub theme: String,          // dark | light | system
+    pub web_search: bool,       // the model may search the web
+    pub kb_in_chat: bool,       // answer from the knowledge library
+    pub voice_lang: String,     // ui | auto | ar | en
+    pub tts_voice: String,      // "" = the Windows voice for the language
+    pub quick_enabled: bool,
+    pub quick_key: String,
+    pub agent_mode: bool,
+    pub agent_folder: String,   // the only folder agent mode may read and write
+    pub mcp_servers: Vec<Value>, // [{id, name, command, args: [], enabled}]
+    pub tasks: Vec<Value>,      // [{id, title, prompt, time: "HH:MM", days: [0-6], enabled, lastRun}]
 }
+
+/// Keys copied as given when they have the right JSON type (bounded lists and strings).
+const FREE_STRINGS: [(&str, usize); 4] = [("persona", 80), ("tts_voice", 200), ("agent_folder", 400), ("quick_key", 40)];
 
 impl Default for Settings {
     fn default() -> Self {
@@ -51,6 +72,24 @@ impl Default for Settings {
             system_prompt: DEFAULT_PROMPT_AR.into(),
             model_dirs: vec![],
             memory: vec![],
+            memory_enabled: true,
+            persona: "general".into(),
+            speculative: "off".into(),
+            idle_unload_min: 0,
+            api_enabled: false,
+            api_key: String::new(),
+            api_port: 18080,
+            theme: "dark".into(),
+            web_search: false,
+            kb_in_chat: false,
+            voice_lang: "ui".into(),
+            tts_voice: String::new(),
+            quick_enabled: false,
+            quick_key: "Alt+Space".into(),
+            agent_mode: false,
+            agent_folder: String::new(),
+            mcp_servers: vec![],
+            tasks: vec![],
         }
     }
 }
@@ -117,6 +156,36 @@ impl Settings {
         }
         if let Some(v) = o.get("memory").and_then(|v| v.as_array()) {
             self.memory = v.iter().filter(|m| m["id"].is_string() && m["text"].as_str().is_some_and(|t| t.chars().count() <= 500)).take(200).cloned().collect();
+        }
+        let b = |k: &str| o.get(k).and_then(|v| v.as_bool());
+        if let Some(v) = b("memory_enabled") { self.memory_enabled = v; }
+        if let Some(v) = b("api_enabled") { self.api_enabled = v; }
+        if let Some(v) = b("web_search") { self.web_search = v; }
+        if let Some(v) = b("kb_in_chat") { self.kb_in_chat = v; }
+        if let Some(v) = b("quick_enabled") { self.quick_enabled = v; }
+        if let Some(v) = b("agent_mode") { self.agent_mode = v; }
+        if let Some(v) = str_in("speculative", &["off", "ngram"]) { self.speculative = v; }
+        if let Some(v) = str_in("theme", &["dark", "light", "system"]) { self.theme = v; }
+        if let Some(v) = str_in("voice_lang", &["ui", "auto", "ar", "en"]) { self.voice_lang = v; }
+        if let Some(v) = o.get("idle_unload_min").and_then(|v| v.as_u64()).filter(|v| [0, 5, 15, 30, 60].contains(v)) { self.idle_unload_min = v as u32; }
+        if let Some(v) = o.get("api_port").and_then(|v| v.as_u64()).filter(|v| (1024..=65535).contains(v)) { self.api_port = v as u16; }
+        if let Some(v) = o.get("api_key").and_then(|v| v.as_str()).filter(|k| k.is_empty() || (k.len() == 48 && k.chars().all(|c| c.is_ascii_hexdigit()))) { self.api_key = v.into(); }
+        for (k, max) in FREE_STRINGS {
+            if let Some(v) = o.get(k).and_then(|v| v.as_str()).filter(|v| v.chars().count() <= max) {
+                match k {
+                    "persona" => self.persona = v.into(),
+                    "tts_voice" => self.tts_voice = v.into(),
+                    "agent_folder" => self.agent_folder = v.into(),
+                    _ => self.quick_key = v.into(),
+                }
+            }
+        }
+        if let Some(v) = o.get("mcp_servers").and_then(|v| v.as_array()) {
+            self.mcp_servers = v.iter().filter(|s| s["id"].is_string() && s["name"].as_str().is_some_and(|n| n.len() <= 60) && s["command"].as_str().is_some_and(|c| !c.is_empty() && c.len() <= 500) && s["args"].as_array().is_some_and(|a| a.len() <= 40 && a.iter().all(|x| x.as_str().is_some_and(|x| x.len() <= 1000)))).take(20).cloned().collect();
+        }
+        if let Some(v) = o.get("tasks").and_then(|v| v.as_array()) {
+            let time_ok = |t: &str| t.len() == 5 && t.as_bytes()[2] == b':' && t[..2].parse::<u32>().is_ok_and(|h| h < 24) && t[3..].parse::<u32>().is_ok_and(|m| m < 60);
+            self.tasks = v.iter().filter(|t| t["id"].is_string() && t["title"].as_str().is_some_and(|s| s.chars().count() <= 80) && t["prompt"].as_str().is_some_and(|s| s.chars().count() <= 4000) && t["time"].as_str().is_some_and(time_ok) && t["days"].as_array().is_some_and(|d| d.iter().all(|x| x.as_u64().is_some_and(|x| x <= 6)))).take(30).cloned().collect();
         }
     }
 }
