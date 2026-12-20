@@ -11,7 +11,7 @@ const steps = process.argv.slice(3);
 const root = path.resolve(__dirname, '..');
 const exe = process.env.NAKHLA_AI_EXE || path.join(root, 'src-tauri/target/debug/nakhla-ai.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const PORT = 9341;
+const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341;
 
 (async () => {
   const data = path.resolve(process.env.NAKHLA_AI_TEST_DATA || `D:/Tests/nakhla-ai/${steps[0] || 'run'}`);
@@ -25,7 +25,7 @@ const PORT = 9341;
   for (const m of mods) if (m.before) await m.before(ctx);
   const env = {
     ...process.env, NAKHLA_AI_OFFSCREEN: '1', NAKHLA_AI_DATA: data, NAKHLA_AI_NO_MIGRATE: '1', ...ctx.env,
-    WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+    WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${PORT}`, ...(ctx.browserArgs || [])].join(' '),
   };
   for (const k of Object.keys(env)) if (env[k] == null) delete env[k];
   const proc = spawn(exe, [], { env, stdio: 'ignore', windowsHide: true });
