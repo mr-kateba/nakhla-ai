@@ -9,9 +9,10 @@ const path = require('path');
 const out = path.resolve(process.argv[2] || 'D:/Tests/nakhla-ai/shots');
 const steps = process.argv.slice(3);
 const root = path.resolve(__dirname, '..');
-const exe = process.env.NAKHLA_AI_EXE || path.join(root, 'src-tauri/target/debug/nakhla-ai.exe');
+const exe = process.env.NAKHLA_AI_EXE || path.join(process.env.CARGO_TARGET_DIR || path.join(root, 'src-tauri/target'), 'debug/nakhla-ai.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const PORT = 9341;
+// Each copy of the repo (worktree) drives its own test app on its own port (NAKHLA_AI_CDP_PORT).
+const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341;
 
 (async () => {
   const data = path.resolve(process.env.NAKHLA_AI_TEST_DATA || `D:/Tests/nakhla-ai/${steps[0] || 'run'}`);

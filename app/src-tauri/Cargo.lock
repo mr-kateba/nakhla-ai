@@ -1875,7 +1875,9 @@ name = "nakhla-ai"
 version = "2.0.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
+ "dirs",
  "flate2",
+ "png",
  "serde",
  "serde_json",
  "sha2 0.10.9",

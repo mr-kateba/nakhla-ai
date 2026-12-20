@@ -1,3 +1,4 @@
+mod agent;
 mod chat;
 mod chats;
 mod download;
@@ -366,7 +367,8 @@ pub fn run() {
             app_info, get_settings, set_settings, hardware, engines_overview, engine_install, engine_start, engine_stop, engine_state, engine_crash_test,
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
             chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
-            features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open
+            features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
+            agent::agent_places, agent::agent_read, agent::agent_plan, agent::agent_run, agent::agent_undo, agent::agent_bytes
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
