@@ -1,3 +1,4 @@
+mod api;
 mod chat;
 mod chats;
 mod device;
@@ -80,8 +81,10 @@ impl App {
             mmproj: file.as_ref().and_then(|f| f.mmproj.clone()).map(PathBuf::from),
             speculative: s.speculative.clone(),
             idle_unload_min: s.idle_unload_min,
-            api_key: s.api_enabled.then(|| s.api_key.clone()).filter(|k| !k.is_empty()),
-            port: s.api_enabled.then_some(s.api_port),
+            // Other programs reach the engine through the local API server (api.rs), so the
+            // engine itself always gets a random port and key.
+            api_key: None,
+            port: None,
         };
         match engine.as_str() {
             "llamacpp" | "koboldcpp" => {
@@ -364,18 +367,20 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .manage(Arc::new(device::Monitor::default()))
+        .manage(Arc::new(api::ApiServer::default()))
         .invoke_handler(tauri::generate_handler![
             app_info, get_settings, set_settings, hardware, engines_overview, engine_install, engine_start, engine_stop, engine_state, engine_crash_test,
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
             chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
             features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
-            device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key
+            device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key, device::api_set_port
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }
             app.state::<Arc<device::Monitor>>().inner().clone().spawn(app.handle().clone(), st2.clone());
+            device::api_apply(&st2, app.state::<Arc<api::ApiServer>>().inner());
             let h = app.handle().clone();
             st2.engines.set_emit(Arc::new(move |ev: &str, v: Value| {
                 let _ = h.emit(ev, v);

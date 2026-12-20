@@ -564,20 +564,13 @@ pub fn new_api_key() -> String {
     format!("bz-{}", crate::util::random_hex(48))
 }
 
-fn api_view(st: &crate::App) -> Value {
+pub type A<'a> = State<'a, Arc<crate::api::ApiServer>>;
+
+fn api_view(st: &crate::App, srv: &crate::api::ApiServer, error: Option<String>) -> Value {
     let s = st.settings();
     let c = st.engines.connection();
-    let port = c.as_ref().filter(|c| c.engine == "llamacpp" || c.engine == "koboldcpp").map(|c| c.port).unwrap_or(s.api_port);
-    json!({"enabled": s.api_enabled, "key": if s.api_enabled { s.api_key.clone() } else { String::new() }, "port": port, "base": format!("http://127.0.0.1:{port}/v1"), "model": c.map(|c| c.model), "running": st.engines.pid().is_some()})
-}
-
-/// Applies a new key/switch by restarting a running engine (like the Electron app).
-fn restart_engine(st: &crate::App) {
-    if st.engines.pid().is_some() {
-        let s = st.settings();
-        st.engines.stop();
-        let _ = st.start_engine(s.engine, s.model);
-    }
+    let port = srv.port().unwrap_or(s.api_port);
+    json!({"enabled": s.api_enabled, "listening": srv.port().is_some(), "error": error, "key": if s.api_enabled { s.api_key.clone() } else { String::new() }, "port": port, "base": format!("http://127.0.0.1:{port}/v1"), "model": c.map(|c| c.model), "running": st.engines.pid().is_some()})
 }
 
 fn set_api(st: &crate::App, patch: Value) {
@@ -586,27 +579,43 @@ fn set_api(st: &crate::App, patch: Value) {
     s.save(&st.settings_file());
 }
 
-#[tauri::command]
-pub fn api_status(st: S) -> Value {
-    api_view(&st)
+/// Starts or stops the server to match the settings (also called once at app start).
+pub fn api_apply(st: &Arc<crate::App>, srv: &crate::api::ApiServer) -> Option<String> {
+    let s = st.settings();
+    if s.api_enabled && !s.api_key.is_empty() {
+        srv.start(s.api_port, st.clone()).err()
+    } else {
+        srv.stop();
+        None
+    }
 }
 
 #[tauri::command]
-pub fn api_set_enabled(st: S, on: bool) -> Value {
+pub fn api_status(st: S, srv: A) -> Value {
+    api_view(&st, &srv, None)
+}
+
+#[tauri::command]
+pub fn api_set_enabled(st: S, srv: A, on: bool) -> Value {
     let key = st.settings().api_key;
     let key = if on && key.is_empty() { new_api_key() } else { key };
     set_api(&st, json!({"api_enabled": on, "api_key": key}));
-    restart_engine(&st);
-    api_view(&st)
+    let err = api_apply(st.inner(), &srv);
+    api_view(&st, &srv, err)
+}
+
+/// A new key works at once; programs with the old one get 401 from the next request.
+#[tauri::command]
+pub fn api_new_key(st: S, srv: A) -> Value {
+    set_api(&st, json!({"api_key": new_api_key()}));
+    api_view(&st, &srv, None)
 }
 
 #[tauri::command]
-pub fn api_new_key(st: S) -> Value {
-    set_api(&st, json!({"api_key": new_api_key()}));
-    if st.settings().api_enabled {
-        restart_engine(&st);
-    }
-    api_view(&st)
+pub fn api_set_port(st: S, srv: A, port: u16) -> Value {
+    set_api(&st, json!({"api_port": port}));
+    let err = api_apply(st.inner(), &srv);
+    api_view(&st, &srv, err)
 }
 
 #[cfg(test)]
