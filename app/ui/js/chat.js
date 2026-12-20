@@ -18,6 +18,59 @@ export const addContextProvider = (f) => contextProviders.push(f);
 // The base instructions (personas.js replaces it with the chosen persona's).
 let systemBase = (s) => s.system_prompt;
 export const setSystemBase = (f) => (systemBase = f);
+// Tools the model may call (agent mode, MCP): each provider gives { tools, system, run(name, args, msg, repaint) }.
+const toolProviders = [];
+export const addToolProvider = (f) => toolProviders.push(f);
+const MAX_TOOL_ROUNDS = 8;
+
+// Calls some servers leave in the text instead of tool_calls: <tool_call>{"name":…,"arguments":…}</tool_call>.
+export function textToolCalls(text) {
+  const calls = [];
+  const rest = String(text || '').replace(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g, (all, body) => {
+    try {
+      const j = JSON.parse(body);
+      if (j && j.name) calls.push({ id: '', type: 'function', function: { name: String(j.name), arguments: typeof j.arguments === 'string' ? j.arguments : JSON.stringify(j.arguments || {}) } });
+      return '';
+    } catch {
+      return all;
+    }
+  });
+  return { calls, rest };
+}
+
+// The model asked for tools: run them (changes ask the user first), then ask the model again.
+async function toolRound(s, d) {
+  const api = s.api;
+  const roundText = s.msg.content.slice(s.roundStart || 0);
+  const leaked = (d.tool_calls || []).length ? { calls: [], rest: roundText } : textToolCalls(roundText);
+  const calls = [...(d.tool_calls || []), ...leaked.calls].filter((c) => c && c.function && c.function.name);
+  if (!calls.length || d.error || (d.stats && d.stats.stopped) || api.round >= MAX_TOOL_ROUNDS) return false;
+  s.msg.content = s.msg.content.slice(0, s.roundStart || 0) + leaked.rest;
+  calls.forEach((c, i) => (c.id = c.id || `call_${api.round}_${i}`));
+  api.history.push({ role: 'assistant', content: leaked.rest, tool_calls: calls });
+  s.msg.steps = s.msg.steps || [];
+  for (const c of calls) {
+    let args = {};
+    try {
+      args = JSON.parse(c.function.arguments || '{}') || {};
+    } catch {}
+    const kit = api.kits.find((k) => k.tools.some((tl) => tl.function.name === c.function.name));
+    let result;
+    try {
+      result = kit ? await kit.run(c.function.name, args, s.msg, paintStreaming) : `Unknown tool ${c.function.name}.`;
+    } catch (e) {
+      result = `Failed: ${String(e.message || e).slice(0, 300)}`;
+    }
+    api.history.push({ role: 'tool', tool_call_id: c.id, content: String(result).slice(0, 12000) });
+  }
+  api.round += 1;
+  if (s.msg.content && !/\n$/.test(s.msg.content)) s.msg.content += '\n\n';
+  s.roundStart = s.msg.content.length;
+  paintStreaming();
+  // The last round has no tools, so the model answers with what it found.
+  await invoke('chat_send', { id: s.chatId, messages: api.history, system: api.system, tools: api.round < MAX_TOOL_ROUNDS ? api.tools : null });
+  return true;
+}
 
 // ---- attachments (ported from the Electron chat page) ----
 C.pending = { files: [], images: [] };
@@ -93,6 +146,13 @@ listen('chat-delta', (d) => {
 listen('chat-done', async (d) => {
   const s = C.streaming;
   if (!s || d.id !== s.chatId) return;
+  if (s.api && s.api.tools.length) {
+    try {
+      if (await toolRound(s, d)) return;
+    } catch (e) {
+      s.msg.error = String(e);
+    }
+  }
   if (d.error) s.msg.error = d.error;
   if (d.stats) {
     s.msg.timings = { predicted_per_second: d.stats.tps, predicted_n: d.stats.tokens };
@@ -209,6 +269,7 @@ function msgEl(m, live) {
   if (m.role === 'user' && ((m.files && m.files.length) || (m.images && m.images.length))) {
     kids.push(h('div', { class: 'msg-att' }, ...(m.images || []).map((url) => h('img', { src: url, alt: '' })), ...(m.files || []).map((f) => h('span', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', text: f.name })))));
   }
+  if (Array.isArray(m.steps) && m.steps.length) kids.push(h('div', { class: 'tool-steps' }, m.steps.map((st) => h('div', { class: `tool-step${st.failed ? ' failed' : ''}` }, h('span', { class: 'ti', text: st.failed ? '×' : '•' }), h('bdi', { text: st.label })))));
   if (m.reasoning) kids.push(h('details', { class: 'think', open: live && !m.content ? true : null }, h('summary', { text: t('chat.thinking') }), h('div', { text: m.reasoning })));
   kids.push(tx);
   if (Array.isArray(m.sources) && m.sources.length) {
@@ -339,7 +400,12 @@ export async function send(opts = {}) {
     const memory = settings.memory_enabled ? settings.memory || [] : [];
     if (memory.length) system += `\n\n${t('mem.context')}\n${memory.map((m) => `- ${m.text}`).join('\n')}`;
     if (extra.length) system += `\n\n${extra.join('\n\n')}`;
-    await invoke('chat_send', { id: C.chat.id, messages: history, system });
+    // Tools for this reply (agent mode, MCP) and their instructions.
+    const kits = (await Promise.all(toolProviders.map((p) => Promise.resolve(p(settings)).catch(() => null)))).filter((k) => k && k.tools && k.tools.length);
+    for (const k of kits) if (k.system) system += `\n\n${k.system}`;
+    const tools = kits.flatMap((k) => k.tools);
+    if (C.streaming) C.streaming.api = { history, system, tools, kits, round: 0 };
+    await invoke('chat_send', { id: C.chat.id, messages: history, system, tools: tools.length ? tools : null });
   } catch (e) {
     msg.error = String(e);
     C.streaming = null;

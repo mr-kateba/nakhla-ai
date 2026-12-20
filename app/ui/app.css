@@ -287,3 +287,34 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .msg-act:hover { color: var(--tx); background: var(--raised); }
 .msg-act svg { width: 14px; height: 14px; }
 .msg .info { align-items: center; }
+
+/* agent mode, MCP, tasks */
+.tool-steps { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.tool-step { display: flex; gap: 8px; align-items: baseline; color: var(--mut); font-size: 12.5px; }
+.tool-step .ti { color: var(--faint); width: 10px; text-align: center; }
+.tool-step.failed, .tool-step.failed .ti { color: var(--bad); }
+.msg-act.undo { width: auto; padding: 0 10px; font-size: 12.5px; }
+.dlg-back { position: fixed; inset: 0; background: rgba(11, 11, 12, 0.72); display: grid; place-items: center; z-index: 50; }
+.dlg { width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 96px); overflow: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r-lg); padding: 22px 24px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
+.dlg h2 { font-size: 16px; margin-bottom: 8px; }
+.dlg-t { color: var(--mut); margin-bottom: 10px; }
+.dlg-list { list-style: none; margin: 0 0 16px; max-height: 46vh; overflow: auto; padding: 0; border-top: 1px solid var(--line); font-size: 13px; }
+.dlg-list li { padding: 7px 2px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.dlg-b { display: flex; gap: 8px; justify-content: flex-end; }
+.btn-danger { background: var(--bad); color: var(--on-acc); border: 1px solid var(--bad); }
+.page.tools .note { color: var(--faint); font-size: 12.5px; }
+.page.tools .empty { color: var(--faint); padding: 10px 0; }
+.page.tools input[type=text], .page.tools input[type=time], .page.tools textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; outline: 0; }
+.page.tools input:focus, .page.tools textarea:focus { border-color: var(--mut); }
+.page.tools .mrow .acts .seg { width: auto; }
+.page.tools .ok { color: var(--ok); }
+.page.tools .err { color: var(--bad); }
+.add-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.add-row #mcp-name, .add-row #task-title { flex: 0 1 200px; }
+.add-row #mcp-cmd { flex: 1 1 320px; font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12.5px; }
+.page.tools .mrow .ds[dir=ltr] { font-family: Consolas, 'Cascadia Mono', monospace; font-size: 12px; overflow-wrap: anywhere; text-align: start; }
+.add-task textarea { width: 100%; margin-top: 8px; min-height: 60px; resize: vertical; line-height: 1.6; }
+.days { display: flex; gap: 4px; flex-wrap: wrap; }
+.day { height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--mut); cursor: pointer; font-size: 12.5px; }
+.day.on { border-color: var(--mut); color: var(--tx); background: var(--raised); }
+.row-acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -29,6 +29,9 @@ const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341;
     WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
   };
   for (const k of Object.keys(env)) if (env[k] == null) delete env[k];
+  // Another test app (another copy of the repo) on the same port would be driven instead of ours.
+  const busy = await new Promise((r) => { const s = require('net').connect(PORT, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  if (busy) { console.log(`port ${PORT} is in use by another program; set NAKHLA_AI_CDP_PORT`); process.exit(1); }
   const proc = spawn(exe, [], { env, stdio: 'ignore', windowsHide: true });
   let browser;
   for (let i = 0; i < 60 && !browser; i++) { await wait(500); try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`); } catch {} }
