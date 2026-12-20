@@ -8,7 +8,11 @@ mod knowledge;
 mod migrate;
 mod models;
 mod settings;
+mod speech;
+mod translate;
+mod tts;
 mod util;
+mod voice;
 mod web;
 
 use engines::{Manager, StartOptions};
@@ -56,7 +60,7 @@ impl App {
     fn local_models(&self) -> Vec<models::LocalFile> {
         models::scan(&self.model_dirs(), &models::catalog())
     }
-    fn offscreen() -> bool {
+    pub(crate) fn offscreen() -> bool {
         std::env::var_os("NAKHLA_AI_OFFSCREEN").is_some()
     }
 
@@ -366,7 +370,9 @@ pub fn run() {
             app_info, get_settings, set_settings, hardware, engines_overview, engine_install, engine_start, engine_stop, engine_state, engine_crash_test,
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
             chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
-            features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open
+            features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
+            speech::voice_status, speech::voice_install, speech::voice_cancel, speech::voice_transcribe, speech::tts_status, speech::tts_plan, speech::tts_install, speech::tts_cancel, speech::tts_synth,
+            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -400,6 +406,7 @@ pub fn run() {
         .run(move |_app, event| {
             if let tauri::RunEvent::Exit = event {
                 on_exit.stop();
+                voice::whisper().stop();
             }
         });
 }

@@ -45,6 +45,8 @@ pub struct Settings {
     pub kb_in_chat: bool,       // answer from the knowledge library
     pub voice_lang: String,     // ui | auto | ar | en
     pub tts_voice: String,      // "" = the Windows voice for the language
+    pub voice_model: String,    // small | turbo (whisper model for voice input)
+    pub tts_engine: String,     // auto | nakhla | windows (who reads replies aloud)
     pub quick_enabled: bool,
     pub quick_key: String,
     pub agent_mode: bool,
@@ -84,6 +86,8 @@ impl Default for Settings {
             kb_in_chat: false,
             voice_lang: "ui".into(),
             tts_voice: String::new(),
+            voice_model: "small".into(),
+            tts_engine: "auto".into(),
             quick_enabled: false,
             quick_key: "Alt+Space".into(),
             agent_mode: false,
@@ -167,6 +171,8 @@ impl Settings {
         if let Some(v) = str_in("speculative", &["off", "ngram"]) { self.speculative = v; }
         if let Some(v) = str_in("theme", &["dark", "light", "system"]) { self.theme = v; }
         if let Some(v) = str_in("voice_lang", &["ui", "auto", "ar", "en"]) { self.voice_lang = v; }
+        if let Some(v) = str_in("voice_model", &["small", "turbo"]) { self.voice_model = v; }
+        if let Some(v) = str_in("tts_engine", &["auto", "nakhla", "windows"]) { self.tts_engine = v; }
         if let Some(v) = o.get("idle_unload_min").and_then(|v| v.as_u64()).filter(|v| [0, 5, 15, 30, 60].contains(v)) { self.idle_unload_min = v as u32; }
         if let Some(v) = o.get("api_port").and_then(|v| v.as_u64()).filter(|v| (1024..=65535).contains(v)) { self.api_port = v as u16; }
         if let Some(v) = o.get("api_key").and_then(|v| v.as_str()).filter(|k| k.is_empty() || (k.len() == 48 && k.chars().all(|c| c.is_ascii_hexdigit()))) { self.api_key = v.into(); }
