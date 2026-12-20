@@ -54,7 +54,8 @@ current-user, like Nakhla Motion), so the two never mix.
 | download.js | download.rs | done |
 | llm.js (chat requests) / renderer lib/sse.js | chat.rs | done (text chat; tools later) |
 | chats.js | chats.rs | done (list/get/save/rename/delete); search, folders, pin, export/import: phase 2 |
-| hardware/*, monitor.js, benchmark.js, report.js | hardware.rs (static info) | monitor graphs, LHM sensors, benchmark, device report: phase 3 |
+| hardware/*, monitor.js, benchmark.js, report.js | hardware.rs, device.rs, ui/js/device.js | done: live cards, 5-min charts, LHM sensors, alerts, benchmark; device report export: not yet |
+| api:* (llama-server with a fixed key) | api.rs (own OpenAI-compatible server on 127.0.0.1:api_port, any engine) | done: key/switch apply without engine restart |
 | personas.js | — | phase 2 (imported file kept in `imported/personas.json`) |
 | knowledge.js, documents.js, doc-worker.js, extract.js, ocr.js | — | phase 3 (PDF/DOCX text in Rust: `pdf-extract`/`docx-rs`, embeddings via llama-server) |
 | web.js (search + SSRF guard) | — | phase 2 |
@@ -62,7 +63,8 @@ current-user, like Nakhla Motion), so the two never mix.
 | coder.js, vscode.js, untar.js | — | phase 3 (VSCodium server + Continue) |
 | images.js (sd-server) | — | phase 3 |
 | voice.js (whisper), tts.js (piper) | — | phase 3 |
-| translate.js, quick.js (global shortcut window), preview.js | — | phase 2/3 |
+| quick.js (global shortcut window) | quick.rs (RegisterHotKey thread, clipboard save/restore, SendInput), ui/quick.html | done (text); screen-picture shortcut: not yet |
+| translate.js, preview.js | — | phase 2/3 |
 | updates.js | tauri-plugin-updater (signed `latest.json`) | done (check + install; refused off-screen) |
 | crashlog.js, errors.js, exec.js, jsonfile.js, paths.js | util.rs + error codes | done |
 
