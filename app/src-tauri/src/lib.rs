@@ -9,6 +9,7 @@ mod hardware;
 mod knowledge;
 mod migrate;
 mod models;
+mod quick;
 mod settings;
 mod util;
 mod web;
@@ -368,12 +369,14 @@ pub fn run() {
         .manage(app_state)
         .manage(Arc::new(device::Monitor::default()))
         .manage(Arc::new(api::ApiServer::default()))
+        .manage(Arc::new(quick::Quick::default()))
         .invoke_handler(tauri::generate_handler![
             app_info, get_settings, set_settings, hardware, engines_overview, engine_install, engine_start, engine_stop, engine_state, engine_crash_test,
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
             chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
             features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
-            device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key, device::api_set_port
+            device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key, device::api_set_port,
+            quick::quick_status, quick::quick_set, quick::quick_context, quick::quick_hide, quick::quick_replace, quick::quick_to_chat, quick::quick_open_test
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -381,6 +384,8 @@ pub fn run() {
             }
             app.state::<Arc<device::Monitor>>().inner().clone().spawn(app.handle().clone(), st2.clone());
             device::api_apply(&st2, app.state::<Arc<api::ApiServer>>().inner());
+            let s = st2.settings();
+            let _ = app.state::<Arc<quick::Quick>>().inner().apply(app.handle(), s.quick_enabled, &s.quick_key);
             let h = app.handle().clone();
             st2.engines.set_emit(Arc::new(move |ev: &str, v: Value| {
                 let _ = h.emit(ev, v);
