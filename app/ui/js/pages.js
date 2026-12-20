@@ -1,6 +1,7 @@
 // Models, Engines and Settings pages.
 import { invoke, listen, h, progress, toast } from './api.js';
 import { t, size, errText, setLang } from './i18n.js';
+import { deviceSettings } from './device.js';
 
 const $ = (id) => document.getElementById(id);
 const P = { dl: {}, eng: null };
@@ -189,5 +190,6 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
     }
   } }), upOut)));
   for (const f of settingsSections) page.append(...[].concat(await f(s)));
+  page.append(await deviceSettings());
   main.replaceChildren(page);
 }

@@ -4,6 +4,7 @@ import { openOnboarding, wireOnboarding, onboardingState, obTest } from './onboa
 import { showChat, refreshList, openChat, chatState, send } from './chat.js';
 import { showModels, showEngines, showSettings } from './pages.js';
 import { showLibrary } from './kb.js';
+import { showDevice } from './device.js';
 import './web.js';
 import './agent.js';
 import { showTools } from './tools.js';
@@ -22,6 +23,7 @@ async function go(p) {
   else if (p === 'engines') await showEngines(main);
   else if (p === 'library') await showLibrary(main);
   else if (p === 'tools') await showTools(main);
+  else if (p === 'device') await showDevice(main);
   else if (p === 'settings') await showSettings(main, { reopenOnboarding, applyMode });
   refreshList();
 }
@@ -69,6 +71,21 @@ async function boot() {
     if (page !== 'chat') go(page);
   }));
   listen('engine-state', paintStatus);
+  // The quick assistant's "continue in the chat": a new chat with the question ready to send.
+  listen('quick-to-chat', async (text) => {
+    await go('chat');
+    await openChat(null);
+    // The chat may paint again just after opening: keep the text until it stays in the box.
+    for (let i = 0; i < 10; i++) {
+      const ta = $('composer');
+      if (ta && ta.value !== text) {
+        ta.value = text;
+        ta.dispatchEvent(new Event('input'));
+        ta.focus();
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  });
   // When the chosen model finishes downloading, start the engine with it.
   listen('model-progress', async (d) => {
     if (d.state === 'done') {

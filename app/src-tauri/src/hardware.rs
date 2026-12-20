@@ -111,7 +111,7 @@ pub fn detect(data_dir: &Path) -> Hardware {
         ram_free_mb: ram_free,
         disk_free_mb: crate::util::free_bytes(data_dir) / 1_048_576,
         cpu_threads: std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1),
-        cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
+        cpu: cpu_name().unwrap_or_else(|| std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default()),
     }
 }
 
@@ -134,4 +134,23 @@ mod tests {
         let (t, a) = memory_mb();
         assert!(t > 0 && a > 0 && a <= t);
     }
+}
+
+/// The processor's marketing name ("13th Gen Intel(R) Core(TM) i5-13400F"), from the registry;
+/// PROCESSOR_IDENTIFIER only says "Intel64 Family 6 Model 151 …".
+fn cpu_name() -> Option<String> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+        let w = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (key, val) = (w(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"), w("ProcessorNameString"));
+        let mut buf = [0u16; 256];
+        let mut len = (buf.len() * 2) as u32;
+        if RegGetValueW(HKEY_LOCAL_MACHINE, key.as_ptr(), val.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut len) == 0 {
+            let n = (len as usize / 2).saturating_sub(1).min(buf.len());
+            let s = String::from_utf16_lossy(&buf[..n]).trim().to_string();
+            return (!s.is_empty()).then_some(s);
+        }
+    }
+    None
 }

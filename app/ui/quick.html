@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Nakhla AI</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="quick.css">
+</head>
+<body class="quick">
+<div class="q-shell">
+  <header class="q-head" data-tauri-drag-region>
+    <img src="assets/logos/ai.svg" alt="" draggable="false">
+    <strong id="q-title" data-tauri-drag-region></strong>
+    <button class="icon-btn" id="q-close" type="button"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="q-sel" id="q-sel"></div>
+  <div class="q-acts" id="q-acts"></div>
+  <div class="q-ans" id="q-ans" aria-live="polite"></div>
+  <footer class="q-foot">
+    <form id="q-form"><input id="q-in" type="text" autocomplete="off"></form>
+    <div class="q-tools">
+      <button class="btn btn-p btn-sm" id="q-replace" type="button" hidden></button>
+      <button class="btn btn-g btn-sm" id="q-copy" type="button" hidden></button>
+      <button class="btn btn-g btn-sm" id="q-chat" type="button" hidden></button>
+    </div>
+  </footer>
+</div>
+<script type="module" src="js/quick.js"></script>
+</body>
+</html>

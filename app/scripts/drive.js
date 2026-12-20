@@ -42,7 +42,7 @@ const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341;
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.setViewportSize({ width: 1280, height: 820 }).catch(() => {});
   fs.mkdirSync(out, { recursive: true });
-  const shot = async (name) => { await wait(600); await page.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
+  const shot = async (name, p = page) => { await wait(600); await p.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
   const log = (...a) => console.log(...a);
   const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) errors.push('check failed: ' + what); };
   const ev = (fn, arg) => page.evaluate(fn, arg);
