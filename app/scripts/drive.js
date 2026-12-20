@@ -9,9 +9,10 @@ const path = require('path');
 const out = path.resolve(process.argv[2] || 'D:/Tests/nakhla-ai/shots');
 const steps = process.argv.slice(3);
 const root = path.resolve(__dirname, '..');
-const exe = process.env.NAKHLA_AI_EXE || path.join(root, 'src-tauri/target/debug/nakhla-ai.exe');
+const exe = process.env.NAKHLA_AI_EXE || path.join(process.env.CARGO_TARGET_DIR || path.join(root, 'src-tauri/target'), 'debug/nakhla-ai.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const PORT = 9341;
+// Each copy of the repo (worktree) drives its own test app on its own port (NAKHLA_AI_CDP_PORT).
+const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341;
 
 (async () => {
   const data = path.resolve(process.env.NAKHLA_AI_TEST_DATA || `D:/Tests/nakhla-ai/${steps[0] || 'run'}`);
@@ -28,6 +29,9 @@ const PORT = 9341;
     WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
   };
   for (const k of Object.keys(env)) if (env[k] == null) delete env[k];
+  // Another test app (another copy of the repo) on the same port would be driven instead of ours.
+  const busy = await new Promise((r) => { const s = require('net').connect(PORT, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  if (busy) { console.log(`port ${PORT} is in use by another program; set NAKHLA_AI_CDP_PORT`); process.exit(1); }
   const proc = spawn(exe, [], { env, stdio: 'ignore', windowsHide: true });
   let browser;
   for (let i = 0; i < 60 && !browser; i++) { await wait(500); try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`); } catch {} }

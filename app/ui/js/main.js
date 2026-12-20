@@ -5,6 +5,8 @@ import { showChat, refreshList, openChat, chatState, send } from './chat.js';
 import { showModels, showEngines, showSettings } from './pages.js';
 import { showLibrary } from './kb.js';
 import './web.js';
+import './agent.js';
+import { showTools } from './tools.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';
@@ -17,6 +19,7 @@ async function go(p) {
   else if (p === 'models') await showModels(main);
   else if (p === 'engines') await showEngines(main);
   else if (p === 'library') await showLibrary(main);
+  else if (p === 'tools') await showTools(main);
   else if (p === 'settings') await showSettings(main, { reopenOnboarding, applyMode });
   refreshList();
 }

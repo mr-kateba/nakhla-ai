@@ -12,6 +12,8 @@ pub struct Delta {
     pub done: bool,
     pub tokens: Option<u64>,
     pub tps: Option<f64>,
+    /// Pieces of tool calls (OpenAI `delta.tool_calls`), joined by `index` in `stream`.
+    pub tool_calls: Vec<Value>,
 }
 
 /// One SSE line: `data: {...}` / `data: [DONE]`. Other lines (comments, blanks) give None.
@@ -28,6 +30,9 @@ pub fn parse_line(line: &str) -> Option<Delta> {
         reasoning: d["reasoning_content"].as_str().or(d["reasoning"].as_str()).unwrap_or("").into(),
         ..Default::default()
     };
+    if let Some(tc) = d["tool_calls"].as_array() {
+        out.tool_calls = tc.clone();
+    }
     if let Some(t) = v["timings"].as_object() {
         out.tokens = t.get("predicted_n").and_then(|x| x.as_u64());
         out.tps = t.get("predicted_per_second").and_then(|x| x.as_f64());
@@ -55,6 +60,27 @@ pub struct Stats {
     pub tps: f64,
     pub ms: u64,
     pub stopped: bool,
+    /// The model asked for tools: [{id, type, function: {name, arguments}}].
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tool_calls: Vec<Value>,
+}
+
+/// Adds a streamed tool-call piece to the calls so far (name and arguments come in pieces).
+pub fn merge_tool_call(calls: &mut Vec<Value>, piece: &Value) {
+    let i = piece["index"].as_u64().unwrap_or(0).min(63) as usize;
+    while calls.len() <= i {
+        calls.push(json!({"id": "", "type": "function", "function": {"name": "", "arguments": ""}}));
+    }
+    let c = &mut calls[i];
+    if let Some(id) = piece["id"].as_str().filter(|s| !s.is_empty()) {
+        c["id"] = json!(id);
+    }
+    for k in ["name", "arguments"] {
+        if let Some(s) = piece["function"][k].as_str() {
+            let cur = c["function"][k].as_str().unwrap_or("").to_string();
+            c["function"][k] = json!(cur + s);
+        }
+    }
 }
 
 /// Streams a reply; `on(delta)` for each piece. Stops early (keeping what came) on `cancel`.
@@ -104,6 +130,9 @@ pub fn stream(req: Request, cancel: &AtomicBool, mut on: impl FnMut(&Delta)) -> 
         if let Some(t) = d.tps {
             stats.tps = t;
         }
+        for p in &d.tool_calls {
+            merge_tool_call(&mut stats.tool_calls, p);
+        }
         on(&d);
     }
     if stats.tokens == 0 {
@@ -135,6 +164,24 @@ mod tests {
         assert!(parse_line("").is_none());
         let t = parse_line(r#"data: {"choices":[],"timings":{"predicted_n":12,"predicted_per_second":80.5}}"#).unwrap();
         assert_eq!((t.tokens, t.tps), (Some(12), Some(80.5)));
+    }
+
+    #[test]
+    fn joins_tool_call_pieces() {
+        let mut calls = vec![];
+        for line in [
+            r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"list_","arguments":""}}]}}]}"#,
+            r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"folder","arguments":"{\"path\":"}}]}}]}"#,
+            r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Desktop\"}"}}]}}]}"#,
+        ] {
+            for p in parse_line(line).unwrap().tool_calls {
+                merge_tool_call(&mut calls, &p);
+            }
+        }
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["id"], "c1");
+        assert_eq!(calls[0]["function"]["name"], "list_folder");
+        assert_eq!(calls[0]["function"]["arguments"], r#"{"path":"Desktop"}"#);
     }
 
     #[test]
