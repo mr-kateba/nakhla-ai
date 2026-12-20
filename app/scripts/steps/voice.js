@@ -94,7 +94,11 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
     await page.click('#sp-ok');
     await wait(3000);
     await shot('voice-ar-tts-downloading');
-    for (let i = 0; i < 900 && !(await ui.call('tts_status')).installed; i++) await wait(1000);
+    for (let i = 0; i < 900 && !(await ui.call('tts_status')).installed; i++) {
+      await wait(1000);
+      const msg = await S(() => [...document.querySelectorAll('.toast.bad')].map((e) => e.textContent).join(' | '));
+      if (msg) { log('install error:', msg); break; }
+    }
   }
   check((await ui.call('tts_status')).installed, 'Nakhla voice (Piper + ar_JO voice) installed, SHA-256 checked');
   let played = 0;
@@ -108,11 +112,12 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   // ---- speech -> text, on the voice made above ----
   const synth = await S(async (text) => {
     const buf = await window.nakhla.invoke('tts_synth', { text });
+    const bytes = buf.byteLength;
     const head = String.fromCharCode(...new Uint8Array(buf.slice(0, 4)));
     const { wav, seconds } = await window.nakhlaSpeech.toWav(buf);
     let s = '';
     for (let i = 0; i < wav.length; i += 0x8000) s += String.fromCharCode(...wav.subarray(i, i + 0x8000));
-    return { head, bytes: buf.byteLength, seconds, b64: btoa(s) };
+    return { head, bytes, seconds, b64: btoa(s) };
   }, SENTENCE);
   check(synth.head === 'RIFF' && synth.seconds > 1, `Piper made ${synth.seconds.toFixed(1)} s of WAV (${synth.bytes} bytes)`);
   fs.writeFileSync(path.join(data, 'speech.wav'), Buffer.from(synth.b64, 'base64'));

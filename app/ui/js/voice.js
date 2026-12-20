@@ -2,7 +2,7 @@
 // - microphone button: records, whisper.cpp on this computer turns it into text in the box;
 // - "read aloud" under each reply: the app's own Arabic voice (Piper) or a Windows voice;
 // - translate button: a Word or PDF file translated whole by the running model into a new Word file.
-import { invoke, listen, h, svg, ICON, progress, toast } from './api.js';
+import { invoke, listen, h, svg, ICON, toast } from './api.js';
 import { t, errText } from './i18n.js';
 import { onChatShown, addMessageAction } from './chat.js';
 import { pdfText } from './docs.js';
@@ -18,6 +18,8 @@ function panel(...kids) {
   if (kids.length) box.append(h('div', { class: 'banner sp' }, ...kids));
 }
 const note = (text) => h('span', { class: 'grow', text });
+// A thin bar (moving when the total is unknown).
+const progress = (done, total) => h('div', { class: total > 0 ? 'bar' : 'bar ind' }, h('i', { style: total > 0 ? `width:${Math.min(100, (done / total) * 100).toFixed(1)}%` : null }));
 
 function ask(text, okText) {
   return new Promise((resolve) => {
@@ -28,8 +30,8 @@ function ask(text, okText) {
 const mb = (n) => Math.max(1, Math.round(n / 2 ** 20));
 
 async function install(cmd, event, cancelCmd, label) {
-  const off = await listen(event, (p) => panel(note(label(p)), progress(p.done, p.total, ''), h('button', { class: 'btn btn-g btn-sm', text: t('sp.cancel'), onclick: () => invoke(cancelCmd) })));
-  panel(note(label({ stage: '', done: 0, total: 0 })), progress(0, 0, ''));
+  const off = await listen(event, (p) => panel(note(label(p)), progress(p.done, p.total), h('button', { class: 'btn btn-g btn-sm', text: t('sp.cancel'), onclick: () => invoke(cancelCmd) })));
+  panel(note(label({ stage: '', done: 0, total: 0 })), progress(0, 0));
   try {
     await invoke(cmd);
     panel();
@@ -121,7 +123,7 @@ async function micClick() {
     V.rec = null;
     paintMic();
     V.busy = true;
-    panel(note(t('mic.converting')), progress(0, 0, ''));
+    panel(note(t('mic.converting')), progress(0, 0));
     try {
       const { wav, seconds } = await rec.stop();
       if (seconds < 0.4) return panel();
@@ -382,7 +384,7 @@ export async function translateFile(file, pick = null) {
   const job = { stopped: false };
   V.job = job;
   try {
-    panel(note(t('tr.reading', { f: file.name })), progress(0, 0, ''));
+    panel(note(t('tr.reading', { f: file.name })), progress(0, 0));
     const parsed = await parseFile(file);
     const target = pick || (await chooseLang(parsed, file.name));
     if (!target) return panel();
@@ -390,10 +392,10 @@ export async function translateFile(file, pick = null) {
     if (conn.phase !== 'ready') throw new Error('engine-not-ready');
     const lang = LANGS.find((x) => x[0] === target);
     const stop = h('button', { class: 'btn btn-g btn-sm', text: t('tr.stop'), onclick: () => ((job.stopped = true), invoke('llm_cancel')) });
-    const show = (d, n) => panel(note(t('tr.progress', { f: file.name, p: Math.floor((d / n) * 100) })), progress(d, n, ''), stop);
+    const show = (d, n) => panel(note(t('tr.progress', { f: file.name, p: Math.floor((d / n) * 100) })), progress(d, n), stop);
     show(0, parsed.units.length);
     const list = await translateUnits(parsed.units, lang[2], show, job);
-    panel(note(t('tr.saving')), progress(0, 0, ''));
+    panel(note(t('tr.saving')), progress(0, 0));
     const r = await invoke('translate_build', { id: parsed.id, translations: list, lang: target, suffix: lang[1] });
     panel();
     if (r.saved) {

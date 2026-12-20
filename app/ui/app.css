@@ -292,7 +292,7 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .speech-panel:not(:empty) { margin-bottom: 0; }
 .banner.sp { flex-wrap: wrap; }
 .banner.sp .bar { flex: 0 0 160px; }
-.banner.sp .prog { flex: 0 0 180px; }
+.banner .prog .bar { flex: none; } /* a bar inside a progress block keeps its 3px height */
 .sp-sel { height: 30px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 0 8px; outline: 0; }
 .sp-sel:focus { border-color: var(--mut); }
 .comp-tools .icon-btn.rec { color: var(--on-acc); background: var(--acc); }

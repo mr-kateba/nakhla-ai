@@ -85,7 +85,7 @@ pub fn install(data: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&str, 
             return Err(format!("tts-install: {EXE} not in {}", PROGRAM.0));
         }
         let _ = std::fs::remove_dir_all(&target);
-        std::fs::rename(&temp, &target).map_err(|e| e.to_string())?;
+        move_dir(&temp, &target).map_err(|e| format!("tts-install: {e}"))?;
         let _ = std::fs::remove_file(&file);
     }
     if voice_file(data).is_none() {
@@ -101,6 +101,33 @@ pub fn install(data: &Path, cancel: &AtomicBool, mut progress: impl FnMut(&str, 
         crate::download::download(&format!("{base}/{VOICE}"), &model, Some(msize), msha.as_deref(), cancel, |d, t| progress("voice", d, t)).map_err(|e| e.to_string())?;
     }
     Ok(status(data))
+}
+
+/// Renames a folder; a virus scanner may still hold the new program for a moment, so it is tried a
+/// few times and then copied instead.
+fn move_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    for _ in 0..10 {
+        if std::fs::rename(from, to).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    copy_dir(from, to)?;
+    let _ = std::fs::remove_dir_all(from);
+    Ok(())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)?.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            copy_dir(&p, &to.join(e.file_name()))?;
+        } else {
+            std::fs::copy(&p, to.join(e.file_name()))?;
+        }
+    }
+    Ok(())
 }
 
 /// One line for piper: no control characters, spaces squeezed, at most MAX_CHARS characters.
@@ -160,6 +187,18 @@ mod tests {
         assert_eq!(clean_line("  مرحبا\n\tبك\u{7}  "), "مرحبا بك");
         assert_eq!(clean_line(&"ا".repeat(3000)).chars().count(), MAX_CHARS);
         assert_eq!(clean_line(" \n "), "");
+    }
+
+    #[test]
+    fn folder_moves() {
+        let tmp = std::env::temp_dir().join(format!("nakhla-tts-{}", crate::util::random_hex(4)));
+        std::fs::create_dir_all(tmp.join("a/piper/data")).unwrap();
+        std::fs::write(tmp.join("a/piper/data/x.txt"), b"x").unwrap();
+        move_dir(&tmp.join("a"), &tmp.join("b")).unwrap();
+        assert!(tmp.join("b/piper/data/x.txt").is_file() && !tmp.join("a").exists());
+        copy_dir(&tmp.join("b"), &tmp.join("c")).unwrap();
+        assert_eq!(std::fs::read(tmp.join("c/piper/data/x.txt")).unwrap(), b"x");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]
