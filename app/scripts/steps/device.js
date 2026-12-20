@@ -27,7 +27,7 @@ module.exports = async ({ page, shot, check, ui, ev, wait, log, data }) => {
   // ---- My device ----
   await ev(() => window.nakhla.go('device'));
   await page.waitForSelector('.page.device .stat');
-  await ui.waitFor(() => [...document.querySelectorAll('.stat')].some((s) => /GB/.test(s.textContent)), null, 20000);
+  await ui.waitFor(() => document.querySelectorAll('.stat-v:not(.na)').length >= 4, null, 20000); // live readings arrived
   const cards = await ev(() => [...document.querySelectorAll('.stat')].map((s) => s.textContent));
   log('cards', cards.length);
   check(cards.length >= 7, `device cards shown (${cards.length})`);
@@ -38,6 +38,8 @@ module.exports = async ({ page, shot, check, ui, ev, wait, log, data }) => {
   const samples = await ev(() => document.querySelectorAll('.stat-v.na').length);
   log('missing readings', samples);
   await shot('ar-device');
+  await ev(() => (document.querySelector('.page.device').scrollTop = 99999));
+  await shot('ar-device-charts');
   await page.click('#dev-bench');
   await ui.waitFor(() => document.querySelector('#dev-bench-out .dev-alert'), null, 10000);
   check(true, 'benchmark without a model says to start it first');
@@ -47,6 +49,8 @@ module.exports = async ({ page, shot, check, ui, ev, wait, log, data }) => {
   await page.waitForSelector('.page.device .stat');
   await wait(4500);
   await shot('en-device');
+  await ev(() => (document.querySelector('.page.device').scrollTop = 99999));
+  await shot('en-device-charts');
   // Leaving the page stops the sampling (the next sample sees no page and stops it).
   await ev(() => window.nakhla.go('chat'));
 

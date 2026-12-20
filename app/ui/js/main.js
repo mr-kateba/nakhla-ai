@@ -70,11 +70,15 @@ async function boot() {
   listen('quick-to-chat', async (text) => {
     await go('chat');
     await openChat(null);
-    const ta = $('composer');
-    if (ta) {
-      ta.value = text;
-      ta.dispatchEvent(new Event('input'));
-      ta.focus();
+    // The chat may paint again just after opening: keep the text until it stays in the box.
+    for (let i = 0; i < 10; i++) {
+      const ta = $('composer');
+      if (ta && ta.value !== text) {
+        ta.value = text;
+        ta.dispatchEvent(new Event('input'));
+        ta.focus();
+      }
+      await new Promise((r) => setTimeout(r, 100));
     }
   });
   // When the chosen model finishes downloading, start the engine with it.

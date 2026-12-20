@@ -38,6 +38,7 @@ function stopWatching() {
 }
 
 export async function showDevice(main) {
+  if (!D.bench.running) D.bench.error = null;
   D.info = D.info || (await invoke('device_info'));
   const page = h('div', { class: 'page device' });
   page.append(
@@ -83,7 +84,7 @@ function card(label, value, { sub, level, why } = {}) {
 
 const lvl = (v, warn, danger) => (v == null ? null : v >= danger ? 'bad' : v >= warn ? 'warn' : null);
 const num = (v, unit = '', d = 0) => (nf(v, d) == null ? null : h('span', { class: 'n', text: `${nf(v, d)}${unit}` }));
-const ofGb = (used, total, d = 1) => h('span', { class: 'n', text: `${nf(used / GB, d)} / ${nf(total / GB, d)} GB` });
+const ofGb = (used, total, d = 1) => h('span', {}, h('bdi', { class: 'n', text: `${nf(used / GB, d)} / ${nf(total / GB, d)}` }), ` ${t('size.gb', { n: '' }).trim()}`);
 
 function paint() {
   if (!isOpen()) return;
@@ -101,7 +102,7 @@ async function paintNow() {
   box.replaceChildren(
     h('span', { class: 'mt', text: t('dev.now') }),
     h('span', {}, `${t('dev.model')}: `, h('b', { class: 'ltr', text: model })),
-    h('span', {}, `${t('dev.engine')}: `, h('b', { text: t(`st.${st.phase || 'stopped'}`) })),
+    h('span', { class: 'dev-st' }, h('i', { class: `dot ${st.phase === 'ready' ? 'ok' : st.phase === 'error' ? 'bad' : st.phase && st.phase !== 'stopped' ? 'warn' : ''}` }), h('b', { text: t(`st.${st.phase || 'stopped'}`) })),
   );
   const b = $('dev-bench');
   if (b) b.disabled = D.bench.running;
@@ -119,11 +120,11 @@ function paintCards() {
     const vramPct = g && g.memUsed != null && g.memTotal ? (g.memUsed / g.memTotal) * 100 : null;
     const slow = g ? Object.entries(g.reasons || {}).filter(([k, v]) => v && k !== 'gpu_idle').map(([k]) => t(`dev.reason.${k}`)) : [];
     const srv = s && s.server;
-    sections.push(section(t('dev.gpu'), h('div', { class: 'dev-sub ltr', text: `${info.gpu.name} · ${t('dev.driver')} ${info.gpu.driver} · CUDA ${info.gpu.cuda}` }),
+    sections.push(section(t('dev.gpu'), h('div', { class: 'dev-sub' }, h('bdi', { class: 'ltr', text: info.gpu.name }), ` · ${t('dev.driver')} `, h('bdi', { class: 'n', text: info.gpu.driver }), ' · ', h('bdi', { class: 'ltr', text: `CUDA ${info.gpu.cuda}` })),
       h('div', { class: 'stats' },
         card(t('dev.usage'), g && num(g.util, '%'), { why }),
-        card(t('dev.vram'), g && g.memUsed != null && g.memTotal != null ? ofGb(g.memUsed * 2 ** 20, g.memTotal * 2 ** 20) : null, { why, sub: vramPct != null ? num(vramPct, '%') : null, level: lvl(vramPct, 90, 97) }),
-        card(t('dev.temp'), g && num(g.temp, '°'), { why, level: lvl(g && g.temp, th.gpuTempWarn, th.gpuTempDanger), sub: info.gpu.limits && info.gpu.limits.maxOperating ? t('dev.maxtemp', { n: info.gpu.limits.maxOperating }) : null }),
+        card(t('dev.vram'), g && g.memUsed != null && g.memTotal != null ? ofGb(g.memUsed * 2 ** 20, g.memTotal * 2 ** 20) : null, { why, sub: vramPct != null ? t('dev.used', { n: nf(vramPct) }) : null, level: lvl(vramPct, 90, 97) }),
+        card(t('dev.temp'), g && num(g.temp, '°C'), { why, level: lvl(g && g.temp, th.gpuTempWarn, th.gpuTempDanger), sub: info.gpu.limits && info.gpu.limits.maxOperating ? t('dev.maxtemp', { n: info.gpu.limits.maxOperating }) : null }),
         card(t('dev.power'), g && num(g.power, ' W'), { why, sub: g && g.powerLimit != null ? h('span', {}, `${t('dev.limit')} `, num(g.powerLimit, ' W')) : null }),
         card(t('dev.fan'), g && num(g.fan, '%'), { why }),
         card(t('dev.pstate'), g && g.pstate ? h('span', { class: 'n', text: g.pstate }) : null, { why }),
@@ -136,20 +137,21 @@ function paintCards() {
   }
   const c = s && s.cpu;
   const lhmWhy = !c ? t('dev.why.wait') : t(`dev.lhm.${c.sensor || 'off'}`);
-  sections.push(section(t('dev.cpu'), info.cpu.name ? h('div', { class: 'dev-sub ltr', text: info.cpu.name }) : null,
+  sections.push(section(t('dev.cpu'), info.cpu.name ? h('div', { class: 'dev-sub' }, h('bdi', { class: 'ltr', text: info.cpu.name })) : null,
     h('div', { class: 'stats' },
       card(t('dev.usage'), c && num(c.total, '%'), { why: t('dev.why.wait') }),
       card(t('dev.threads'), info.cpu.threads ? num(info.cpu.threads) : null),
-      card(t('dev.cputemp'), c && num(c.tempC, '°'), { why: lhmWhy }),
-      card(t('dev.cpupower'), c && num(c.powerW, ' W'), { why: lhmWhy }),
-    )));
+      card(t('dev.cputemp'), c && num(c.tempC, '°C'), { why: c ? t('dev.why.sensor') : lhmWhy }),
+      card(t('dev.cpupower'), c && num(c.powerW, ' W'), { why: c ? t('dev.why.sensor') : lhmWhy }),
+    ),
+    c && (c.tempC == null || c.powerW == null) ? h('p', { class: 'dev-foot', text: lhmWhy }) : null));
   const r = s && s.ram;
   const ramPct = r ? (r.usedBytes / r.totalBytes) * 100 : null;
   const sto = s && s.storage;
   sections.push(section(t('dev.ram'), h('div', { class: 'stats' },
-    card(t('dev.ramused'), r ? ofGb(r.usedBytes, r.totalBytes) : null, { why: t('dev.why.wait'), sub: ramPct != null ? num(ramPct, '%') : null, level: lvl(ramPct, 85, 95) }),
+    card(t('dev.ramused'), r ? ofGb(r.usedBytes, r.totalBytes) : null, { why: t('dev.why.wait'), sub: ramPct != null ? t('dev.used', { n: nf(ramPct) }) : null, level: lvl(ramPct, 85, 95) }),
     card(t('dev.ramfree'), r ? h('span', { class: 'n', text: size(r.freeBytes) }) : null, { why: t('dev.why.wait') }),
-    card(t('dev.disk'), sto && sto.freeBytes != null ? h('span', { class: 'n', text: size(sto.freeBytes) }) : null, { why: t('dev.why.wait'), sub: sto && sto.modelsDir ? h('span', { class: 'ltr', text: sto.modelsDir }) : null }),
+    card(t('dev.disk'), sto && sto.freeBytes != null ? h('span', { class: 'n', text: size(sto.freeBytes) }) : null, { why: t('dev.why.wait'), sub: sto && sto.modelsDir ? h('span', { class: 'ltr path', title: sto.modelsDir, text: sto.modelsDir }) : null }),
   )));
   box.replaceChildren(...sections);
 }
@@ -179,7 +181,7 @@ function paintCharts() {
   if (!box.children.length) {
     for (const c of CH) {
       if (c.gpu && !D.info.gpu) continue;
-      const legend = c.series.map(([k]) => h('span', { class: 'lg' }, h('i', { style: `background:${COLOR[k]}` }), t(c.key === 'mem' ? (k === 'gpu' ? 'dev.vram' : 'dev.ram') : k === 'gpu' ? 'dev.s.gpu' : 'dev.s.cpu')));
+      const legend = c.series.map(([k]) => h('span', { class: 'lg' }, h('i', { style: `background:${COLOR[k]}` }), t(c.key === 'mem' ? (k === 'gpu' ? 'dev.vram' : 'dev.s.ram') : k === 'gpu' ? 'dev.s.gpu' : 'dev.s.cpu')));
       box.append(h('div', { class: 'chart' }, h('div', { class: 'chart-h' }, h('span', { text: t(c.label) }), h('span', { class: 'lgs' }, legend)), h('canvas', { id: `ch-${c.key}` })));
     }
   }
@@ -200,8 +202,10 @@ function draw(cv, c) {
   g.scale(dpr, dpr);
   g.clearRect(0, 0, w, hgt);
   const max = c.max(D.info, D.last);
-  const span = D.info.historySec * 1000;
   const now = Date.now();
+  // The window grows with the data (30 s at first) up to the full history, so a fresh page shows a line.
+  const first = D.hist.find((s) => !s.gap);
+  const span = Math.min(D.info.historySec * 1000, Math.max(30000, first ? now - first.t : 0));
   g.strokeStyle = '#2B2B2F';
   g.lineWidth = 1;
   for (const f of [0.25, 0.5, 0.75]) {
@@ -211,6 +215,8 @@ function draw(cv, c) {
     g.stroke();
   }
   g.fillStyle = '#7A7A74';
+  g.direction = 'ltr';
+  g.textAlign = 'left';
   g.font = '10.5px Plex, Segoe UI, sans-serif';
   g.fillText(String(Math.round(max)), 4, 11);
   for (const [k, fn] of c.series) {
@@ -227,6 +233,7 @@ function draw(cv, c) {
       }
       // Time runs right to left in Arabic, as the page reads.
       const fx = 1 - (now - s.t) / span;
+      if (fx < 0) continue;
       const x = getLang() === 'ar' ? w - fx * w : fx * w;
       const y = hgt - (Math.min(v, max) / max) * (hgt - 4) - 2;
       if (pen) g.lineTo(x, y);
@@ -243,7 +250,7 @@ async function runBench() {
   if (D.bench.running) return;
   const st = await invoke('engine_state');
   if (st.phase !== 'ready') {
-    D.bench = { running: false, result: null, error: t('dev.bench.need') };
+    D.bench = { running: false, result: null, error: 'dev.bench.need' };
     return paintBench();
   }
   D.bench = { running: true, result: null, error: null };
@@ -252,7 +259,7 @@ async function runBench() {
     D.bench = { running: false, result: await invoke('device_benchmark'), error: null };
     D.list = await invoke('device_benchmarks');
   } catch (e) {
-    D.bench = { running: false, result: null, error: t('dev.bench.failed') };
+    D.bench = { running: false, result: null, error: 'dev.bench.failed' };
   }
   if (isOpen()) paintBench();
 }
@@ -264,16 +271,16 @@ function paintBench() {
   if (b) b.disabled = D.bench.running;
   const r = D.bench.result;
   const item = (label, v) => h('div', { class: 'bench-i' }, h('span', { class: 'mt', text: label }), h('b', {}, v ?? t('dev.na')));
-  out.replaceChildren(
+  out.replaceChildren(...[
     D.bench.running ? h('div', { class: 'bench' }, h('div', { class: 'bar ind', style: 'flex:1' }, h('i')), h('span', { text: t('dev.bench.running') })) : null,
-    D.bench.error ? h('div', { class: 'dev-alert bad', text: D.bench.error }) : null,
+    D.bench.error ? h('div', { class: 'dev-alert warn', text: t(D.bench.error) }) : null,
     r ? h('div', { class: 'bench' },
       item(t('dev.bench.gen'), num(r.genPerSecond, ` ${t('dev.tps')}`, 1)),
       item(t('dev.bench.prompt'), num(r.promptPerSecond, ` ${t('dev.tps')}`)),
-      item(t('dev.bench.temp'), num(r.maxTempC, '°')),
+      item(t('dev.bench.temp'), num(r.maxTempC, '°C')),
       item(t('dev.bench.power'), num(r.maxPowerW, ' W')),
       item(t('dev.bench.time'), num(r.seconds, ` ${t('dev.sec')}`, 1))) : null,
-  );
+  ].filter(Boolean));
   const list = $('dev-bench-list');
   if (!list) return;
   list.replaceChildren();
@@ -343,7 +350,8 @@ async function paintDeviceSettings(box, apiOverride, quickOverride) {
   if (api.error) kids.push(h('div', { class: 'err', text: errText(api.error) }));
   if (api.enabled) {
     const copy = (text) => h('button', { class: 'btn btn-g btn-sm', text: t('api.copy'), onclick: () => navigator.clipboard.writeText(text).then(() => toast(t('api.copied'))) });
-    kids.push(row(t('api.url'), t('api.urlnote'), h('div', { class: 'api-line' }, h('code', { class: 'ltr', id: 'api-base', text: api.base }), copy(api.base))));
+    kids.push(row(t('api.url'), t('api.urlnote'), h('div', { class: 'api-line' }, h('code', { class: 'ltr', id: 'api-base', text: api.base }), copy(api.base)),
+      h('div', { class: 'note' }, api.model ? h('span', {}, `${t('api.model')}: `, h('bdi', { class: 'ltr', text: api.model })) : t('api.nomodel'))));
     const keyText = h('code', { class: 'ltr', id: 'api-key', text: '•'.repeat(24) });
     let shown = false;
     const showBtn = h('button', { class: 'btn btn-g btn-sm', text: t('api.show'), onclick: () => {

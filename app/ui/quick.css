@@ -14,6 +14,7 @@ body.quick { background: var(--bg); }
 .q-ans.wait::after { content: ""; display: inline-block; width: 8px; height: 14px; background: var(--acc); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 .q-ans .err { color: var(--bad); }
+.q-ans .q-note { margin: 0; color: var(--mut); font-size: 13.5px; }
 .q-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
 #q-in { width: 100%; height: 38px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 0 12px; outline: 0; }
 #q-in:focus { border-color: var(--mut); }

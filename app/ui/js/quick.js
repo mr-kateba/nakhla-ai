@@ -52,6 +52,7 @@ async function showContext(ctx) {
     box.replaceChildren(p);
   }
   $('q-acts').hidden = !Q.selected;
+  $('q-in').placeholder = t(Q.selected ? 'quick.ph' : 'quick.ph.free');
   $('q-in').value = '';
   setTimeout(() => $('q-in').focus(), 30);
 }
@@ -77,7 +78,7 @@ async function ask(prompt) {
   tools();
   const st = await invoke('engine_state');
   if (st.phase !== 'ready') {
-    out.replaceChildren(Object.assign(document.createElement('p'), { textContent: t('quick.notready') }));
+    out.replaceChildren(Object.assign(document.createElement('p'), { className: 'q-note', textContent: t('quick.notready') }));
     return;
   }
   const s = await invoke('get_settings');

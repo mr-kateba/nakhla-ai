@@ -292,6 +292,7 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .dev-ph { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .dev-now { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: 13px; color: var(--mut); }
 .dev-now b { color: var(--tx); font-weight: 600; }
+.dev-st { display: inline-flex; align-items: center; gap: 7px; }
 .dev-alert { margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--warn); border-inline-start-width: 3px; border-radius: var(--r); background: var(--panel); font-size: 13.5px; }
 .dev-alert.bad { border-color: var(--bad); }
 .dev-sec { margin-top: 30px; }
@@ -303,6 +304,7 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .stat-v { font: 600 20px/1.4 var(--head); margin-top: 4px; }
 .stat-v.na { font: 500 13.5px/1.5 Plex, sans-serif; color: var(--faint); }
 .stat-s { color: var(--faint); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.stat-s .path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat.st-warn { border-color: var(--warn); } .stat.st-warn .stat-v { color: var(--warn); }
 .stat.st-bad { border-color: var(--bad); } .stat.st-bad .stat-v { color: var(--bad); }
 .dev-foot, .dev-note { color: var(--faint); font-size: 12.5px; margin: 10px 0 0; }
