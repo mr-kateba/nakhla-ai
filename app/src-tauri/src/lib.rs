@@ -6,9 +6,11 @@ mod engines;
 mod features;
 mod hardware;
 mod knowledge;
+mod mcp;
 mod migrate;
 mod models;
 mod settings;
+mod tasks;
 mod util;
 mod web;
 
@@ -23,7 +25,7 @@ use tauri::{AppHandle, Emitter, Manager as _, State};
 
 pub struct App {
     pub(crate) dir: PathBuf,
-    settings: Mutex<Settings>,
+    pub(crate) settings: Mutex<Settings>,
     hw: Mutex<Option<hardware::Hardware>>,
     pub(crate) engines: Arc<Manager>,
     downloads: Arc<Downloads>,
@@ -260,21 +262,36 @@ fn chat_rename(st: S, id: String, title: String) -> Result<(), String> {
 
 /// Streams a reply as `chat-delta` events, then `chat-done` with speed and any error.
 #[tauri::command]
-fn chat_send(app: AppHandle, st: S, id: String, messages: Vec<Value>, system: Option<String>) -> Result<(), String> {
+fn chat_send(app: AppHandle, st: S, id: String, messages: Vec<Value>, system: Option<String>, tools: Option<Value>) -> Result<(), String> {
     let conn = st.engines.connection().ok_or("engine-not-ready")?;
     let s = st.settings();
     let cancel = Arc::new(AtomicBool::new(false));
     *st.chat_cancel.lock().unwrap() = cancel.clone();
     let entry = models::catalog().into_iter().find(|m| m.id == conn.model_id);
-    let sampling = entry.as_ref().map(|m| m.sampling.clone()).unwrap_or(Value::Null);
+    let mut sampling = entry.as_ref().map(|m| m.sampling.clone()).unwrap_or(Value::Null);
+    // Tools offered to the model (agent mode, MCP); its calls come back in chat-done.
+    if let Some(t) = tools.filter(|t| t.as_array().is_some_and(|a| !a.is_empty())) {
+        if !sampling.is_object() {
+            sampling = json!({});
+        }
+        sampling["tools"] = t;
+    }
     // Thinking only when the model is made for it and the user turned it on (like the Electron app).
     let thinking = (conn.engine == "llamacpp" || conn.engine == "koboldcpp").then(|| s.thinking && entry.as_ref().is_some_and(|m| m.thinking));
     let system = system.filter(|x| !x.trim().is_empty()).unwrap_or(s.system_prompt.clone());
     let mut msgs = vec![json!({"role": "system", "content": system})];
     // Content is text or OpenAI parts (text + image_url); pictures only reach a model that can see.
-    msgs.extend(messages.into_iter().filter(|m| m["role"] == "user" || m["role"] == "assistant").map(|m| {
+    msgs.extend(messages.into_iter().filter(|m| m["role"] == "user" || m["role"] == "assistant" || m["role"] == "tool").map(|m| {
         let c = if m["content"].is_array() && !conn.vision { json!(m["content"][0]["text"].as_str().unwrap_or("")) } else { m["content"].clone() };
-        json!({"role": m["role"], "content": c})
+        let mut out = json!({"role": m["role"], "content": c});
+        // A tool round: the model's calls, then each answer with its call id.
+        if m["tool_calls"].is_array() {
+            out["tool_calls"] = m["tool_calls"].clone();
+        }
+        if m["role"] == "tool" {
+            out["tool_call_id"] = m["tool_call_id"].clone();
+        }
+        out
     }));
     std::thread::spawn(move || {
         let req = chat::Request { base: &conn.base, key: conn.key.as_deref(), model: &conn.model, messages: msgs, temperature: s.temperature, sampling, thinking };
@@ -282,7 +299,7 @@ fn chat_send(app: AppHandle, st: S, id: String, messages: Vec<Value>, system: Op
             let _ = app.emit("chat-delta", json!({"id": id, "content": d.content, "reasoning": d.reasoning}));
         });
         let done = match r {
-            Ok(stats) => json!({"id": id, "stats": stats, "model": conn.model, "engine": conn.engine}),
+            Ok(stats) => json!({"id": id, "tool_calls": stats.tool_calls, "stats": stats, "model": conn.model, "engine": conn.engine}),
             Err(e) => json!({"id": id, "error": e}),
         };
         let _ = app.emit("chat-done", done);
@@ -368,7 +385,8 @@ pub fn run() {
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
             chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
             features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
-            agent::agent_places, agent::agent_read, agent::agent_plan, agent::agent_run, agent::agent_undo, agent::agent_bytes
+            agent::agent_places, agent::agent_read, agent::agent_plan, agent::agent_run, agent::agent_undo, agent::agent_bytes,
+            mcp::mcp_ensure, mcp::mcp_tools, mcp::mcp_call, mcp::mcp_stop, tasks::tasks_run
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -386,6 +404,7 @@ pub fn run() {
                 }
                 let _ = w.show();
             }
+            tasks::start_scheduler(st2.clone(), app.handle().clone());
             // Hardware is read once in the background so the first screen opens at once.
             let st3 = st2.clone();
             std::thread::spawn(move || {
@@ -402,6 +421,7 @@ pub fn run() {
         .run(move |_app, event| {
             if let tauri::RunEvent::Exit = event {
                 on_exit.stop();
+                mcp::stop_all();
             }
         });
 }

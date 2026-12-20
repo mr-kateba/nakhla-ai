@@ -32,7 +32,7 @@ pub fn clean_message(m: &Value) -> Value {
     }
     // Kept as they came from the Electron app until their features are ported (pictures,
     // attached files, sources, tool steps, branches, comparisons).
-    for k in ["images", "files", "sources", "steps", "alts", "altIndex", "compare", "command", "imagePrompt", "thinkStart", "thinkEnd"] {
+    for k in ["images", "files", "sources", "steps", "journal", "changed", "alts", "altIndex", "compare", "command", "imagePrompt", "thinkStart", "thinkEnd"] {
         if !m[k].is_null() {
             out[k] = m[k].clone();
         }
