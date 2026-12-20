@@ -31,10 +31,13 @@ pub fn map_settings(old: &Value, s: &mut Settings, from: &Path) {
     }
     for (a, b) in [("contextSize", "context_size"), ("gpuLayers", "gpu_layers"), ("kvCache", "kv_cache"), ("temperature", "temperature"), ("memory", "memory"),
         ("memoryEnabled", "memory_enabled"), ("webSearch", "web_search"), ("kbInChat", "kb_in_chat"), ("idleUnloadMin", "idle_unload_min"), ("theme", "theme"),
-        ("voiceLang", "voice_lang"), ("quickEnabled", "quick_enabled"), ("agentMode", "agent_mode"), ("mcpServers", "mcp_servers"), ("tasks", "tasks")] {
+        ("voiceLang", "voice_lang"), ("voiceModel", "voice_model"), ("quickEnabled", "quick_enabled"), ("agentMode", "agent_mode"), ("mcpServers", "mcp_servers"), ("tasks", "tasks")] {
         if !old[a].is_null() || a == "temperature" {
             patch[b] = old[a].clone();
         }
+    }
+    if let Some(e) = old["ttsEngine"].as_str() {
+        patch["tts_engine"] = json!(if e == "blazma" { "nakhla" } else { e });
     }
     if old["speculative"].as_str().is_some_and(|v| v != "off") {
         patch["speculative"] = json!("ngram"); // the draft-model mode is not ported; ngram needs no extra model

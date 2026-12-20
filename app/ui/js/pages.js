@@ -159,6 +159,10 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
     })),
   );
   page.append(setting(t('settings.thinking'), t('settings.thinking.note'), seg([[false, t('settings.off')], [true, t('settings.on')]], s.thinking, (v) => set({ thinking: v }))));
+  // Voice: the spoken language for the microphone, its model, and who reads replies aloud.
+  page.append(setting(t('settings.voiceLang'), t('settings.voiceLang.note'), seg([['ui', t('settings.voiceLang.ui')], ['ar', 'العربية'], ['en', 'English'], ['auto', t('settings.voiceLang.auto')]], s.voice_lang, (v) => set({ voice_lang: v }))));
+  if (s.mode === 'advanced') page.append(setting(t('settings.voiceModel'), t('settings.voiceModel.note'), seg([['small', t('settings.voiceModel.small')], ['turbo', t('settings.voiceModel.turbo')]], s.voice_model, (v) => set({ voice_model: v }))));
+  page.append(setting(t('settings.tts'), t('settings.tts.note'), seg([['auto', t('settings.tts.auto')], ['nakhla', t('settings.tts.nakhla')], ['windows', t('settings.tts.windows')]], s.tts_engine, (v) => set({ tts_engine: v }))));
   const prompt = h('textarea', {}, s.system_prompt);
   prompt.addEventListener('change', () => invoke('set_settings', { patch: { system_prompt: prompt.value } }));
   page.append(setting(t('settings.prompt'), t('settings.prompt.note'), prompt));

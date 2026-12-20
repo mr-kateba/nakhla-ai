@@ -355,3 +355,14 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .api-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .api-line code { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 5px 10px; font: 12.5px Consolas, monospace; user-select: text; }
 .api-ex { margin: 0; white-space: pre; overflow-x: auto; user-select: text; }
+/* Voice and translation */
+.speech-panel:not(:empty) { margin-bottom: 0; }
+.banner.sp { flex-wrap: wrap; }
+.banner.sp .bar { flex: 0 0 160px; }
+.banner .prog .bar { flex: none; } /* a bar inside a progress block keeps its 3px height */
+.sp-sel { height: 30px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 0 8px; outline: 0; }
+.sp-sel:focus { border-color: var(--mut); }
+.comp-tools .icon-btn.rec { color: var(--on-acc); background: var(--acc); }
+.rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; animation: recblink 1.2s steps(2, start) infinite; }
+@keyframes recblink { to { visibility: hidden; } }
+.msg-act.on { color: var(--acc); }

@@ -1878,6 +1878,7 @@ dependencies = [
  "dirs",
  "flate2",
  "png",
+ "regex",
  "serde",
  "serde_json",
  "sha2 0.10.9",

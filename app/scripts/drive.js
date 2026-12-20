@@ -26,7 +26,7 @@ const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341;
   for (const m of mods) if (m.before) await m.before(ctx);
   const env = {
     ...process.env, NAKHLA_AI_OFFSCREEN: '1', NAKHLA_AI_DATA: data, NAKHLA_AI_NO_MIGRATE: '1', ...ctx.env,
-    WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+    WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: [`--remote-debugging-port=${PORT}`, ...(ctx.browserArgs || [])].join(' '),
   };
   for (const k of Object.keys(env)) if (env[k] == null) delete env[k];
   // Another test app (another copy of the repo) on the same port would be driven instead of ours.

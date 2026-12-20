@@ -10,6 +10,7 @@ import './agent.js';
 import { showTools } from './tools.js';
 import './personas.js';
 import './memory.js';
+import './voice.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';

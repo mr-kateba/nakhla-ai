@@ -93,7 +93,7 @@ export function layoutPage(items) {
 }
 
 let pdfjs = null;
-async function pdfText(buf) {
+export async function pdfText(buf) {
   if (!pdfjs) {
     pdfjs = await import('../vendor/pdfjs/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
