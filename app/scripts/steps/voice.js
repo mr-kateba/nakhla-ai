@@ -121,6 +121,35 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   }, SENTENCE);
   check(synth.head === 'RIFF' && synth.seconds > 1, `Piper made ${synth.seconds.toFixed(1)} s of WAV (${synth.bytes} bytes)`);
   fs.writeFileSync(path.join(data, 'speech.wav'), Buffer.from(synth.b64, 'base64'));
+  const fx = path.join(data, 'fixtures');
+  fs.mkdirSync(fx, { recursive: true });
+  const docx = path.join(fx, 'تقرير.docx');
+  fs.writeFileSync(docx, DOCX);
+
+  // ---- screens that need no model: translate choice (ar/en) and settings ----
+  await ev(() => window.nakhla.go('chat'));
+  await page.click('#chat-list .ci');
+  await page.setInputFiles('#tr-input', docx);
+  await page.waitForSelector('#tr-lang', { timeout: 30000 });
+  check((await S(() => document.getElementById('tr-lang').value)) === 'en', 'Arabic file: English is the suggested target');
+  await shot('voice-ar-translate-choose');
+  await page.click('#speech-panel .btn-g');
+  await ui.call('set_settings', { patch: { lang: 'en' } });
+  await ev(() => window.nakhla.relabel());
+  await ev(() => window.nakhla.go('chat'));
+  await page.click('#chat-list .ci');
+  await page.setInputFiles('#tr-input', docx);
+  await page.waitForSelector('#tr-lang', { timeout: 30000 });
+  await shot('voice-en-translate-choose');
+  await page.click('#speech-panel .btn-g');
+  await ui.call('set_settings', { patch: { mode: 'advanced' } });
+  await ev(() => window.nakhla.go('settings'));
+  await shot('voice-en-settings');
+  await ui.call('set_settings', { patch: { lang: 'ar' } });
+  await ev(() => window.nakhla.relabel());
+  await ev(() => window.nakhla.go('settings'));
+  await shot('voice-ar-settings');
+  await ev(() => window.nakhla.go('chat'));
   if (!(await ramOk(log, check))) return;
   const t0 = Date.now();
   const heard = await S((b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return window.nakhlaSpeech.transcribe(u); }, synth.b64);
@@ -149,18 +178,12 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   } else log('microphone through the fake device: runs from the second run on (speech.wav made now)');
 
   // ---- translate a Word file with the running model ----
-  const fx = path.join(data, 'fixtures');
-  fs.mkdirSync(fx, { recursive: true });
-  const docx = path.join(fx, 'تقرير.docx');
-  fs.writeFileSync(docx, DOCX);
   fs.rmSync(path.join(data, 'translated'), { recursive: true, force: true });
   await ui.call('engine_start', {});
   await until(ui, (x) => x.phase === 'ready', 600);
   await ev(() => window.nakhla.go('chat'));
   await page.setInputFiles('#tr-input', docx);
   await page.waitForSelector('#tr-lang', { timeout: 30000 });
-  check((await S(() => document.getElementById('tr-lang').value)) === 'en', 'Arabic file: English is the suggested target');
-  await shot('voice-ar-translate-choose');
   await page.click('#tr-start');
   await wait(1500);
   await shot('voice-ar-translating');
@@ -176,22 +199,6 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   }
   await ui.call('engine_stop');
 
-  // ---- English ----
-  await ui.call('set_settings', { patch: { lang: 'en' } });
-  await ev(() => window.nakhla.relabel());
-  await ev(() => window.nakhla.go('chat'));
-  await page.click('#chat-list .ci');
-  await page.setInputFiles('#tr-input', docx);
-  await page.waitForSelector('#tr-lang', { timeout: 30000 });
-  await shot('voice-en-translate-choose');
-  await page.click('#speech-panel .btn-g');
-  await ui.call('set_settings', { patch: { mode: 'advanced' } });
-  await ev(() => window.nakhla.go('settings'));
-  await shot('voice-en-settings');
-  await ui.call('set_settings', { patch: { lang: 'ar' } });
-  await ev(() => window.nakhla.relabel());
-  await ev(() => window.nakhla.go('settings'));
-  await shot('voice-ar-settings');
 };
 
 module.exports.before = async (ctx) => {

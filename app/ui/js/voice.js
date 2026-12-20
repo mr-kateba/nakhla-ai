@@ -17,6 +17,7 @@ function panel(...kids) {
   box.replaceChildren();
   if (kids.length) box.append(h('div', { class: 'banner sp' }, ...kids));
 }
+const iso = (s) => `\u2068${s}\u2069`; // a file name keeps its own direction inside the sentence
 const note = (text) => h('span', { class: 'grow', text });
 // A thin bar (moving when the total is unknown).
 const progress = (done, total) => h('div', { class: total > 0 ? 'bar' : 'bar ind' }, h('i', { style: total > 0 ? `width:${Math.min(100, (done / total) * 100).toFixed(1)}%` : null }));
@@ -384,7 +385,7 @@ export async function translateFile(file, pick = null) {
   const job = { stopped: false };
   V.job = job;
   try {
-    panel(note(t('tr.reading', { f: file.name })), progress(0, 0));
+    panel(note(t('tr.reading', { f: iso(file.name) })), progress(0, 0));
     const parsed = await parseFile(file);
     const target = pick || (await chooseLang(parsed, file.name));
     if (!target) return panel();
@@ -392,7 +393,7 @@ export async function translateFile(file, pick = null) {
     if (conn.phase !== 'ready') throw new Error('engine-not-ready');
     const lang = LANGS.find((x) => x[0] === target);
     const stop = h('button', { class: 'btn btn-g btn-sm', text: t('tr.stop'), onclick: () => ((job.stopped = true), invoke('llm_cancel')) });
-    const show = (d, n) => panel(note(t('tr.progress', { f: file.name, p: Math.floor((d / n) * 100) })), progress(d, n), stop);
+    const show = (d, n) => panel(note(t('tr.progress', { f: iso(file.name), p: Math.floor((d / n) * 100) })), progress(d, n), stop);
     show(0, parsed.units.length);
     const list = await translateUnits(parsed.units, lang[2], show, job);
     panel(note(t('tr.saving')), progress(0, 0));
@@ -414,7 +415,7 @@ export async function translateFile(file, pick = null) {
 function chooseLang(parsed, name) {
   return new Promise((resolve) => {
     const sel = h('select', { id: 'tr-lang', class: 'sp-sel' }, ...LANGS.map(([v, label]) => h('option', { value: v, text: label, selected: v === defaultTarget(parsed.units) ? true : null })));
-    const text = t(parsed.kind === 'docx' ? 'tr.docx' : 'tr.pdf', { f: name, n: parsed.units.length });
+    const text = t(parsed.kind === 'docx' ? 'tr.docx' : 'tr.pdf', { f: iso(name), n: parsed.units.length });
     panel(note(text), sel, h('button', { class: 'btn btn-g btn-sm', text: t('sp.cancel'), onclick: () => resolve(null) }), h('button', { class: 'btn btn-p btn-sm', id: 'tr-start', text: t('tr.start'), onclick: () => resolve(sel.value) }));
   });
 }
