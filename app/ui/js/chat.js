@@ -3,6 +3,7 @@ import { invoke, listen, h, svg, ICON, progress, toast } from './api.js';
 import { t, errText, size } from './i18n.js';
 import { render as md } from './md.js';
 import { kindOf, extractFile, imageDataUrl } from './docs.js';
+import { renderChatList, ensureListTools, listQuery } from './chatlist.js';
 
 const C = { chat: null, streaming: null, list: [], engine: null, dl: {} };
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,9 @@ export const addContextProvider = (f) => contextProviders.push(f);
 // The base instructions (personas.js replaces it with the chosen persona's).
 let systemBase = (s) => s.system_prompt;
 export const setSystemBase = (f) => (systemBase = f);
+// Filters that may take a message before it is sent (e.g. "/remember …"); return true when handled.
+const sendFilters = [];
+export const addSendFilter = (f) => sendFilters.push(f);
 
 // ---- attachments (ported from the Electron chat page) ----
 C.pending = { files: [], images: [] };
@@ -115,23 +119,26 @@ listen('model-progress', (s) => {
 const isOpen = () => Boolean(document.querySelector('.chat'));
 
 export async function refreshList() {
-  C.list = await invoke('chats_list');
-  const box = $('chat-list');
-  box.replaceChildren();
-  if (!C.list.length) box.append(h('div', { class: 'side-empty', text: t('nav.nochats') }));
-  for (const c of C.list) {
-    const del = h('span', { class: 'icon-btn', role: 'button', title: t('chat.delete'), onclick: async (e) => {
-      e.stopPropagation();
-      await invoke('chat_delete', { id: c.id });
-      if (C.chat && C.chat.id === c.id) C.chat = null;
-      refreshList();
-      if (isOpen()) paint();
-    } }, svg(ICON.trash));
-    box.append(h('button', { class: `ci${C.chat && C.chat.id === c.id ? ' on' : ''}`, onclick: () => openChat(c.id) }, h('span', { text: c.title || t('chat.untitled') }), del));
-  }
+  ensureListTools(refreshList);
+  const query = listQuery();
+  C.list = query ? await invoke('chats_search', { query }) : await invoke('chats_list');
+  renderChatList(C.list, query, {
+    current: C.chat && C.chat.id,
+    open: openChat,
+    refresh: refreshList,
+    deleted: (id) => {
+      if (C.chat && C.chat.id === id) {
+        C.chat = null;
+        if (isOpen()) paint();
+      }
+    },
+    renamed: (id, title) => {
+      if (C.chat && C.chat.id === id) C.chat.title = title;
+    },
+  });
 }
 
-export async function openChat(id) {
+export async function openChat(id, messageIndex = -1) {
   const go = window.nakhla.go;
   if (id) {
     try {
@@ -141,7 +148,14 @@ export async function openChat(id) {
       C.chat = null;
     }
   } else C.chat = null;
-  go('chat');
+  await go('chat');
+  // From a search result: show the message that matched.
+  const el = messageIndex >= 0 && document.querySelector(`.msgs-in > .msg:nth-child(${messageIndex + 1})`);
+  if (el) {
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('hit');
+    setTimeout(() => el.classList.remove('hit'), 2500);
+  }
 }
 
 export async function showChat(main) {
@@ -301,6 +315,13 @@ export async function send(opts = {}) {
   const files = C.pending.files.filter((f) => !f.loading);
   const images = C.pending.images.slice();
   if ((!text && !files.length && !images.length) || C.streaming) return;
+  for (const f of sendFilters) {
+    if (text && (await f(text))) {
+      ta.value = '';
+      ta.style.height = 'auto';
+      return;
+    }
+  }
   const st = await invoke('engine_state');
   C.engine = st;
   if (st.phase !== 'ready') {

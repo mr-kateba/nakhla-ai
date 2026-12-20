@@ -5,6 +5,8 @@ import { showChat, refreshList, openChat, chatState, send } from './chat.js';
 import { showModels, showEngines, showSettings } from './pages.js';
 import { showLibrary } from './kb.js';
 import './web.js';
+import './personas.js';
+import './memory.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';
