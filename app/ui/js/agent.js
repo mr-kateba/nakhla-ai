@@ -64,7 +64,7 @@ export function confirmBox({ title, text, list = [], ok, cancel, danger = false 
 const base = (p) => String(p || '').split(/[\\/]/).pop();
 const short = (p) => String(p || '').split(/[\\/]/).slice(-2).join('\\');
 // File names keep their own order inside Arabic text ("صورة-1.png", not "png.1-صورة").
-const iso = (s) => `\u2066${s}\u2069`;
+const iso = (s) => `\u2066${String(s).replace(/[^\p{L}]+/gu, (x) => `\u200e${x}\u200e`)}\u2069`;
 
 function planLines(plan) {
   return plan.steps.map((s) => {

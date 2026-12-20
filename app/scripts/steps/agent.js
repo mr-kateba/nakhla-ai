@@ -73,6 +73,16 @@ const step = async ({ page, shot, check, ui, ev, log, data, root }) => {
   await page.waitForSelector('#dlg-ok', { timeout: 15000 });
   const lines = await ev(() => document.querySelectorAll('.dlg-list li').length);
   check(lines >= 6, `the dialog lists the changes (${lines} lines)`);
+  // "صورة-1.png" reads as typed: the Arabic name left of its extension, not "png.1-صورة".
+  const order = await ev(() => {
+    const li = [...document.querySelectorAll('.dlg-list li')].find((x) => x.textContent.includes('png') && /صورة/.test(x.textContent));
+    const node = li && li.querySelector('bdi').firstChild;
+    if (!node) return null;
+    const at = (i) => { const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 1); return r.getBoundingClientRect().x; };
+    const s = node.textContent;
+    return { name: at(s.indexOf('صورة')), ext: at(s.indexOf('png')) };
+  });
+  check(order && order.name < order.ext, `Arabic file names keep their order (${JSON.stringify(order)})`);
   await shot('agent-ar-confirm');
   await page.click('#dlg-ok');
   const res = JSON.parse(await pending);

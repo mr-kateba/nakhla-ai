@@ -218,7 +218,7 @@ export const DICT = {
     'agent.undo': 'Undo', 'agent.undoAsk': 'Put {n} changes back as they were? Deleted files stay in the Recycle Bin.', 'agent.undone': '{n} changes undone ({b} in the Recycle Bin).', 'agent.undoPart': '{n} undone, {f} could not be.',
     'mcp.title': 'MCP tools', 'mcp.note': 'Programs on your computer that give the AI tools (files, databases…). Each tool asks before its first use in a chat.', 'mcp.none': 'No tools yet.',
     'mcp.name': 'Name', 'mcp.command': 'Command', 'mcp.add': 'Add', 'mcp.need': 'Enter a name and a command.', 'mcp.check': 'Start and check',
-    'mcp.off': 'Off', 'mcp.unknown': 'Not checked yet', 'mcp.ready': 'Running · {n} tools', 'mcp.failed': 'Did not start',
+    'mcp.off': 'Off', 'mcp.unknown': 'Not checked yet', 'mcp.ready': 'Running · tools: {n}', 'mcp.failed': 'Did not start',
     'mcp.step': '{s}: {t}', 'mcp.ask': 'Allow this tool?', 'mcp.askText': 'The AI wants to use “{t}” from “{s}” with:', 'mcp.allow': 'Allow',
     'tasks.title': 'Scheduled tasks', 'tasks.note': 'A request sent by itself at its time while the app is open; the answer is saved as a chat in the “Tasks” folder.', 'tasks.none': 'No tasks yet.',
     'tasks.name': 'Task name', 'tasks.time': 'Time', 'tasks.prompt': 'What to ask each time? For example: summarize today’s top tech news.', 'tasks.web': 'With web search',

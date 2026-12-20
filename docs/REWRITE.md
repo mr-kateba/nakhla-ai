@@ -31,6 +31,7 @@ app/
     migrate.rs      import from the Electron data folder (read only)
   ui/               vanilla JS modules, no build step: onboarding, chat, models, engines, settings, i18n
   scripts/drive.js  off-screen harness (Playwright over WebView2 CDP) + scripts/steps/*.js
+                    (each copy of the repo uses its own NAKHLA_AI_CDP_PORT; drive.js refuses a port in use)
 ```
 
 Data: `%LOCALAPPDATA%\com.blazma.ai` (Tauri's per-app folder; Local, not Roaming, because models are
@@ -58,7 +59,8 @@ current-user, like Nakhla Motion), so the two never mix.
 | personas.js | — | phase 2 (imported file kept in `imported/personas.json`) |
 | knowledge.js, documents.js, doc-worker.js, extract.js, ocr.js | — | phase 3 (PDF/DOCX text in Rust: `pdf-extract`/`docx-rs`, embeddings via llama-server) |
 | web.js (search + SSRF guard) | — | phase 2 |
-| agent.js, brain.js, tasks.js, mcp.js | — | phase 3 |
+| agent.js, tasks.js, mcp.js | agent.rs (plan → confirm → run → journal undo; protected places; optional single folder), mcp.rs (stdio JSON-RPC), tasks.rs (30 s scheduler → chat in المهام); tool rounds in ui/js/chat.js, Tools page ui/js/tools.js | done |
+| brain.js | — | phase 3 |
 | coder.js, vscode.js, untar.js | — | phase 3 (VSCodium server + Continue) |
 | images.js (sd-server) | — | phase 3 |
 | voice.js (whisper), tts.js (piper) | — | phase 3 |
