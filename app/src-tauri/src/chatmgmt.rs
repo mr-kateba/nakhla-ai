@@ -10,10 +10,10 @@ use tauri::{AppHandle, State};
 type S<'a> = State<'a, Arc<App>>;
 
 /// Settings a backup carries: (Electron name, our name). No keys, ports or folders.
-const BACKUP_SETTINGS: [(&str, &str); 14] = [
+const BACKUP_SETTINGS: [(&str, &str); 15] = [
     ("memory", "memory"), ("memoryEnabled", "memory_enabled"), ("systemPrompt", "system_prompt"), ("language", "lang"), ("theme", "theme"),
     ("temperature", "temperature"), ("webSearch", "web_search"), ("kbInChat", "kb_in_chat"), ("contextSize", "context_size"), ("kvCache", "kv_cache"),
-    ("quickEnabled", "quick_enabled"), ("quickKey", "quick_key"), ("tasks", "tasks"), ("agentMode", "agent_mode"),
+    ("quickEnabled", "quick_enabled"), ("quickKey", "quick_key"), ("tasks", "tasks"), ("agentMode", "agent_mode"), ("mcpServers", "mcp_servers"),
 ];
 
 pub fn backup_data(st: &App) -> Value {

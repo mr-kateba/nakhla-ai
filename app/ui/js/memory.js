@@ -3,7 +3,7 @@
 // Also the chat backup (save / restore) in Settings.
 import { invoke, h, svg, toast } from './api.js';
 import { t, errText } from './i18n.js';
-import { onChatShown, addSendFilter } from './chat.js';
+import { onChatShown, addSendFilter, systemPrompt } from './chat.js';
 import { addSettingsSection, setting } from './pages.js';
 import './chats-i18n.js';
 
@@ -86,12 +86,15 @@ async function openPanel(anchor) {
     const now = await invoke('set_settings', { patch: { memory_enabled: e.target.checked } });
     paintBtn(now);
     off.hidden = now.memory_enabled;
+    panel.classList.toggle('off', !now.memory_enabled);
   } }), h('span', { text: t('mem.enable') }));
   const off = h('div', { class: 'note', text: t('mem.off'), hidden: s.memory_enabled });
-  const panel = h('div', { class: 'cl-menu mem-panel', id: 'mem-panel' }, h('div', { class: 'cl-mh', text: t('mem.title') }), h('p', { class: 'note', text: t('mem.desc') }), toggle, off, memoryEditor(s, paintBtn));
+  const panel = h('div', { class: `cl-menu mem-panel${s.memory_enabled ? '' : ' off'}`, id: 'mem-panel' }, h('div', { class: 'cl-mh', text: t('mem.title') }), h('p', { class: 'note', text: t('mem.desc') }), toggle, off, memoryEditor(s, paintBtn));
   document.body.append(panel);
+  // Above the composer box (not over the notice bar that sits on top of it).
   const r = anchor.getBoundingClientRect();
-  panel.style.bottom = `${window.innerHeight - r.top + 8}px`;
+  const box = anchor.closest('.composer') || anchor;
+  panel.style.bottom = `${window.innerHeight - Math.min(r.top, box.getBoundingClientRect().top) + 8}px`;
   if (document.documentElement.dir === 'rtl') panel.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
   else panel.style.left = `${Math.max(8, r.left)}px`;
   const close = (e) => {
@@ -120,10 +123,12 @@ addSettingsSection((s) => {
     }
   };
   return [
-    setting(t('mem.title'), t('mem.desc'), toggle),
-    h('div', { class: 'set mem-set' }, memoryEditor(s)),
+    setting(t('mem.title'), t('mem.desc'), h('div', { class: 'mem-set' }, toggle, memoryEditor(s))),
     setting(t('bk.title'), t('bk.desc'), h('div', { class: 'bk-btns' },
       h('button', { class: 'btn btn-g', id: 'bk-save', text: t('bk.save'), onclick: run('chats_backup', (r) => t('bk.saved', { n: r.count })) }),
       h('button', { class: 'btn btn-g', id: 'bk-restore', text: t('bk.restore'), onclick: run('chats_restore', (r) => t('bk.restored', { a: r.added, u: r.updated, s: r.skipped })) }), out)),
   ];
 });
+
+// For tests: the instructions the open chat would send now.
+window.nakhlaSystemPrompt = async () => systemPrompt(await invoke('get_settings'));

@@ -11,7 +11,7 @@ const steps = process.argv.slice(3);
 const root = path.resolve(__dirname, '..');
 const exe = process.env.NAKHLA_AI_EXE || path.join(root, 'src-tauri/target/debug/nakhla-ai.exe');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const PORT = 9341;
+const PORT = Number(process.env.NAKHLA_AI_CDP_PORT) || 9341; // parallel worktrees use their own port
 
 (async () => {
   const data = path.resolve(process.env.NAKHLA_AI_TEST_DATA || `D:/Tests/nakhla-ai/${steps[0] || 'run'}`);

@@ -17,7 +17,7 @@ export function ensureListTools(onChange) {
   }
   const list = $('chat-list');
   if (!list) return;
-  const input = h('input', { type: 'text', id: 'chat-search', class: 'chat-search', placeholder: t('cl.search'), 'aria-label': t('cl.search'), dir: 'auto' });
+  const input = h('input', { type: 'text', id: 'chat-search', class: 'chat-search', placeholder: t('cl.search'), 'aria-label': t('cl.search') });
   input.addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(onChange, 200);
@@ -43,10 +43,13 @@ function popup(anchor, kids) {
   closeMenus();
   const menu = h('div', { class: 'cl-menu', role: 'menu' }, kids);
   document.body.append(menu);
-  const r = anchor.getBoundingClientRect();
-  menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8)}px`;
-  if (document.documentElement.dir === 'rtl') menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
-  else menu.style.left = `${Math.max(8, r.left)}px`;
+  // A hidden action button (keyboard use) has no box: place the menu by its chat row instead.
+  let r = anchor.getBoundingClientRect();
+  if (!r.width && anchor.closest('.ci')) r = anchor.closest('.ci').getBoundingClientRect();
+  const maxX = window.innerWidth - menu.offsetWidth - 8;
+  menu.style.top = `${Math.max(8, Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8))}px`;
+  if (document.documentElement.dir === 'rtl') menu.style.right = `${Math.min(maxX, Math.max(8, window.innerWidth - r.right))}px`;
+  else menu.style.left = `${Math.min(maxX, Math.max(8, r.left))}px`;
   const off = (e) => {
     if (!menu.contains(e.target)) {
       menu.remove();

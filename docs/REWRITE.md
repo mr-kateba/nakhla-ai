@@ -53,9 +53,9 @@ current-user, like Nakhla Motion), so the two never mix.
 | models.js / localmodels.js | models.rs (catalog, fit, recommend, scan of our + HF-cache layouts) | done; mmproj (vision) download: phase 2 |
 | download.js | download.rs | done |
 | llm.js (chat requests) / renderer lib/sse.js | chat.rs | done (text chat; tools later) |
-| chats.js | chats.rs | done (list/get/save/rename/delete); search, folders, pin, export/import: phase 2 |
+| chats.js | chats.rs, chatmgmt.rs | done: list/get/save/rename/delete, Arabic-aware search, folders, pin, backup/restore (same `chats-backup` file, with settings + personas) |
 | hardware/*, monitor.js, benchmark.js, report.js | hardware.rs (static info) | monitor graphs, LHM sensors, benchmark, device report: phase 3 |
-| personas.js | — | phase 2 (imported file kept in `imported/personas.json`) |
+| personas.js | personas.rs | done: built-in + own personas (same `personas.json`, read from `imported/` until the first save), chosen per chat; memory facts (Settings, chat panel, `/تذكر`) added to every chat |
 | knowledge.js, documents.js, doc-worker.js, extract.js, ocr.js | — | phase 3 (PDF/DOCX text in Rust: `pdf-extract`/`docx-rs`, embeddings via llama-server) |
 | web.js (search + SSRF guard) | — | phase 2 |
 | agent.js, brain.js, tasks.js, mcp.js | — | phase 3 |

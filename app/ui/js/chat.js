@@ -309,6 +309,15 @@ async function save() {
   refreshList();
 }
 
+// The instructions sent with a message: the persona's (or the user's own), the remembered facts, then context.
+export function systemPrompt(settings, extra = []) {
+  let system = systemBase(settings);
+  const memory = settings.memory_enabled ? settings.memory || [] : [];
+  if (memory.length) system += `\n\n${t('mem.context')}\n${memory.map((m) => `- ${m.text}`).join('\n')}`;
+  if (extra.length) system += `\n\n${extra.join('\n\n')}`;
+  return system;
+}
+
 export async function send(opts = {}) {
   const ta = $('composer');
   const text = ta.value.trim();
@@ -355,11 +364,7 @@ export async function send(opts = {}) {
     const vision = Boolean(st.connection && st.connection.vision);
     const fileBudget = Math.floor(settings.context_size * CHARS_PER_TOKEN * FILE_SHARE);
     const history = C.chat.messages.slice(0, -1).filter((m) => !m.error).map((m) => ({ role: m.role, content: apiContent(m, fileBudget, vision) }));
-    // The instructions: the chosen persona's (or the user's own), the remembered facts, then context.
-    let system = systemBase(settings);
-    const memory = settings.memory_enabled ? settings.memory || [] : [];
-    if (memory.length) system += `\n\n${t('mem.context')}\n${memory.map((m) => `- ${m.text}`).join('\n')}`;
-    if (extra.length) system += `\n\n${extra.join('\n\n')}`;
+    const system = systemPrompt(settings, extra);
     await invoke('chat_send', { id: C.chat.id, messages: history, system });
   } catch (e) {
     msg.error = String(e);
