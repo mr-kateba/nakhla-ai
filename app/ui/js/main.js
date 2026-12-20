@@ -7,6 +7,8 @@ import { showLibrary } from './kb.js';
 import './web.js';
 import './agent.js';
 import { showTools } from './tools.js';
+import './personas.js';
+import './memory.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';

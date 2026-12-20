@@ -122,7 +122,11 @@ function paintEngineState() {
   box.append(h('div', { style: 'margin-top:20px' }, kids));
 }
 
-function setting(label, note, control) {
+// Other modules add their own sections to the settings page (memory, personas, backup…).
+const settingsSections = [];
+export const addSettingsSection = (f) => settingsSections.push(f);
+
+export function setting(label, note, control) {
   return h('div', { class: 'set' }, h('div', {}, h('div', { class: 'lbl', text: label }), note ? h('div', { class: 'note', text: note }) : null), h('div', {}, control));
 }
 
@@ -184,5 +188,6 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
       upOut.textContent = errText(e);
     }
   } }), upOut)));
+  for (const f of settingsSections) page.append(...[].concat(await f(s)));
   main.replaceChildren(page);
 }

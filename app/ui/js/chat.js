@@ -3,6 +3,7 @@ import { invoke, listen, h, svg, ICON, progress, toast } from './api.js';
 import { t, errText, size } from './i18n.js';
 import { render as md } from './md.js';
 import { kindOf, extractFile, imageDataUrl } from './docs.js';
+import { renderChatList, ensureListTools, listQuery } from './chatlist.js';
 
 const C = { chat: null, streaming: null, list: [], engine: null, dl: {} };
 const $ = (id) => document.getElementById(id);
@@ -71,6 +72,10 @@ async function toolRound(s, d) {
   await invoke('chat_send', { id: s.chatId, messages: api.history, system: api.system, tools: api.round < MAX_TOOL_ROUNDS ? api.tools : null });
   return true;
 }
+
+// Filters that may take a message before it is sent (e.g. "/remember …"); return true when handled.
+const sendFilters = [];
+export const addSendFilter = (f) => sendFilters.push(f);
 
 // ---- attachments (ported from the Electron chat page) ----
 C.pending = { files: [], images: [] };
@@ -175,23 +180,26 @@ listen('model-progress', (s) => {
 const isOpen = () => Boolean(document.querySelector('.chat'));
 
 export async function refreshList() {
-  C.list = await invoke('chats_list');
-  const box = $('chat-list');
-  box.replaceChildren();
-  if (!C.list.length) box.append(h('div', { class: 'side-empty', text: t('nav.nochats') }));
-  for (const c of C.list) {
-    const del = h('span', { class: 'icon-btn', role: 'button', title: t('chat.delete'), onclick: async (e) => {
-      e.stopPropagation();
-      await invoke('chat_delete', { id: c.id });
-      if (C.chat && C.chat.id === c.id) C.chat = null;
-      refreshList();
-      if (isOpen()) paint();
-    } }, svg(ICON.trash));
-    box.append(h('button', { class: `ci${C.chat && C.chat.id === c.id ? ' on' : ''}`, onclick: () => openChat(c.id) }, h('span', { text: c.title || t('chat.untitled') }), del));
-  }
+  ensureListTools(refreshList);
+  const query = listQuery();
+  C.list = query ? await invoke('chats_search', { query }) : await invoke('chats_list');
+  renderChatList(C.list, query, {
+    current: C.chat && C.chat.id,
+    open: openChat,
+    refresh: refreshList,
+    deleted: (id) => {
+      if (C.chat && C.chat.id === id) {
+        C.chat = null;
+        if (isOpen()) paint();
+      }
+    },
+    renamed: (id, title) => {
+      if (C.chat && C.chat.id === id) C.chat.title = title;
+    },
+  });
 }
 
-export async function openChat(id) {
+export async function openChat(id, messageIndex = -1) {
   const go = window.nakhla.go;
   if (id) {
     try {
@@ -201,7 +209,14 @@ export async function openChat(id) {
       C.chat = null;
     }
   } else C.chat = null;
-  go('chat');
+  await go('chat');
+  // From a search result: show the message that matched.
+  const el = messageIndex >= 0 && document.querySelector(`.msgs-in > .msg:nth-child(${messageIndex + 1})`);
+  if (el) {
+    el.scrollIntoView({ block: 'center' });
+    el.classList.add('hit');
+    setTimeout(() => el.classList.remove('hit'), 2500);
+  }
 }
 
 export async function showChat(main) {
@@ -356,12 +371,28 @@ async function save() {
   refreshList();
 }
 
+// The instructions sent with a message: the persona's (or the user's own), the remembered facts, then context.
+export function systemPrompt(settings, extra = []) {
+  let system = systemBase(settings);
+  const memory = settings.memory_enabled ? settings.memory || [] : [];
+  if (memory.length) system += `\n\n${t('mem.context')}\n${memory.map((m) => `- ${m.text}`).join('\n')}`;
+  if (extra.length) system += `\n\n${extra.join('\n\n')}`;
+  return system;
+}
+
 export async function send(opts = {}) {
   const ta = $('composer');
   const text = ta.value.trim();
   const files = C.pending.files.filter((f) => !f.loading);
   const images = C.pending.images.slice();
   if ((!text && !files.length && !images.length) || C.streaming) return;
+  for (const f of sendFilters) {
+    if (text && (await f(text))) {
+      ta.value = '';
+      ta.style.height = 'auto';
+      return;
+    }
+  }
   const st = await invoke('engine_state');
   C.engine = st;
   if (st.phase !== 'ready') {
@@ -395,11 +426,7 @@ export async function send(opts = {}) {
     const vision = Boolean(st.connection && st.connection.vision);
     const fileBudget = Math.floor(settings.context_size * CHARS_PER_TOKEN * FILE_SHARE);
     const history = C.chat.messages.slice(0, -1).filter((m) => !m.error).map((m) => ({ role: m.role, content: apiContent(m, fileBudget, vision) }));
-    // The instructions: the chosen persona's (or the user's own), the remembered facts, then context.
-    let system = systemBase(settings);
-    const memory = settings.memory_enabled ? settings.memory || [] : [];
-    if (memory.length) system += `\n\n${t('mem.context')}\n${memory.map((m) => `- ${m.text}`).join('\n')}`;
-    if (extra.length) system += `\n\n${extra.join('\n\n')}`;
+    let system = systemPrompt(settings, extra);
     // Tools for this reply (agent mode, MCP) and their instructions.
     const kits = (await Promise.all(toolProviders.map((p) => Promise.resolve(p(settings)).catch(() => null)))).filter((k) => k && k.tools && k.tools.length);
     for (const k of kits) if (k.system) system += `\n\n${k.system}`;

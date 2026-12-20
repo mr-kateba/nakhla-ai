@@ -1,6 +1,7 @@
 mod agent;
 mod chat;
 mod chats;
+mod chatmgmt;
 mod download;
 mod engines;
 mod features;
@@ -9,6 +10,7 @@ mod knowledge;
 mod mcp;
 mod migrate;
 mod models;
+mod personas;
 mod settings;
 mod tasks;
 mod util;
@@ -386,7 +388,8 @@ pub fn run() {
             chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
             features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
             agent::agent_places, agent::agent_read, agent::agent_plan, agent::agent_run, agent::agent_undo, agent::agent_bytes,
-            mcp::mcp_ensure, mcp::mcp_tools, mcp::mcp_call, mcp::mcp_stop, tasks::tasks_run
+            mcp::mcp_ensure, mcp::mcp_tools, mcp::mcp_call, mcp::mcp_stop, tasks::tasks_run,
+            chatmgmt::chats_search, chatmgmt::chat_set_meta, chatmgmt::chats_backup, chatmgmt::chats_restore, chatmgmt::personas_list, chatmgmt::persona_save, chatmgmt::persona_delete
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
