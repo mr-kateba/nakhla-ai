@@ -357,9 +357,9 @@ pub fn vscode_open_projects() -> Result<String, String> {
 
 /// Code from the chat: saved in its own folder under the projects folder, opened next.
 #[tauri::command]
-pub fn vscode_snippet(st: S, code: String, lang: String) -> Result<String, String> {
+pub fn vscode_snippet(st: S, code: String, lang: String, title: Option<String>) -> Result<String, String> {
     let code: String = code.chars().take(2_000_000).collect();
-    let dir = vscode::save_snippet(&code, &lang, &st.settings().lang)?;
+    let dir = vscode::save_snippet(&code, &lang, &st.settings().lang, title.as_deref())?;
     *PENDING_FOLDER.lock().unwrap() = Some(dir.clone());
     Ok(dir.to_string_lossy().to_string())
 }

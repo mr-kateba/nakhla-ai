@@ -347,7 +347,7 @@ impl Server {
 // ---------- folders ----------
 
 /// Code from the chat ("open in VS Code"): saved as a file in its own folder.
-pub fn save_snippet(code: &str, lang: &str, ui_lang: &str) -> Result<PathBuf, String> {
+pub fn save_snippet(code: &str, lang: &str, ui_lang: &str, title: Option<&str>) -> Result<PathBuf, String> {
     let ext = match lang.to_lowercase().as_str() {
         "html" | "htm" => "html",
         "css" => "css",
@@ -368,12 +368,34 @@ pub fn save_snippet(code: &str, lang: &str, ui_lang: &str) -> Result<PathBuf, St
         _ => "txt",
     };
     let from_chat = if ui_lang == "en" { "From chat" } else { "من المحادثة" };
-    let stamp = chrono_stamp();
-    let dir = projects_dir().join(from_chat).join(stamp);
+    // Named after the chat ("حاسبة الفواتير"), a number added when taken; the time when untitled.
+    let base = title.map(folder_name).filter(|t| !t.is_empty()).unwrap_or_else(chrono_stamp);
+    let parent = projects_dir().join(from_chat);
+    let mut dir = parent.join(&base);
+    for n in 2..1000 {
+        if !dir.exists() {
+            break;
+        }
+        dir = parent.join(format!("{base} ({n})"));
+    }
     std::fs::create_dir_all(&dir).map_err(|e| format!("file-write: {e}"))?;
     let name = if ext == "html" { "index.html".to_string() } else { format!("main.{ext}") };
     std::fs::write(dir.join(name), code).map_err(|e| format!("file-write: {e}"))?;
     Ok(dir)
+}
+
+/// A chat title as a Windows folder name: no reserved characters, no trailing dots/spaces, short.
+pub fn folder_name(t: &str) -> String {
+    let s: String = t.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { ' ' } else { c }).collect();
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let s: String = s.chars().take(60).collect();
+    let s = s.trim_end_matches(['.', ' ']).to_string();
+    let upper = s.to_ascii_uppercase();
+    let stem = upper.split('.').next().unwrap_or("");
+    if ["CON", "PRN", "AUX", "NUL"].contains(&stem) || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4) {
+        return format!("_{s}");
+    }
+    s
 }
 
 /// yyyyMMddHHmmss in UTC (folder names only need to sort and not collide).
@@ -656,10 +678,16 @@ mod tests {
     fn snippet_lands_in_projects() {
         let d = std::env::temp_dir().join(format!("nakhla-proj-{}", crate::util::random_hex(6)));
         std::env::set_var("NAKHLA_AI_PROJECTS", &d);
-        let dir = save_snippet("<p>hi</p>", "html", "ar").unwrap();
+        let dir = save_snippet("<p>hi</p>", "html", "ar", None).unwrap();
         assert!(dir.join("index.html").is_file() && dir.starts_with(d.join("من المحادثة")));
-        let dir2 = save_snippet("print(1)", "python", "en").unwrap();
+        let dir2 = save_snippet("print(1)", "python", "en", None).unwrap();
         assert!(dir2.join("main.py").is_file());
+        let named = save_snippet("print(1)", "python", "ar", Some("حاسبة الفواتير")).unwrap();
+        assert_eq!(named, d.join("من المحادثة").join("حاسبة الفواتير"));
+        let again = save_snippet("print(2)", "python", "ar", Some("حاسبة الفواتير")).unwrap();
+        assert_eq!(again, d.join("من المحادثة").join("حاسبة الفواتير (2)"));
+        assert_eq!(folder_name("a/b: c?. "), "a b c");
+        assert_eq!(folder_name("CON"), "_CON");
         std::env::remove_var("NAKHLA_AI_PROJECTS");
         assert_eq!(chrono_stamp().len(), 14);
         let _ = std::fs::remove_dir_all(d);

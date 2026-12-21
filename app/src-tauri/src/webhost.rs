@@ -86,11 +86,34 @@ pub fn host_ok(host: &str, port: u16) -> bool {
     name == "127.0.0.1" || name == "localhost" || name.strip_suffix(".localhost").is_some_and(|h| !h.is_empty() && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.'))
 }
 
-/// (content type, bytes) of `/pre/<file>` from the installed editor.
+/// The app's own script in every webview host page (same origin as the webview's content).
+/// Continue (the AI extension) is set up by the app with the local model: its own first-run card
+/// asking for OpenAI / Anthropic / Gemini keys is marked done in its storage.
+const INIT_JS: &str = r#"try {
+  if (localStorage.getItem('onboardingStatus') === null) localStorage.setItem('onboardingStatus', JSON.stringify('Completed'));
+  if (localStorage.getItem('hasDismissedOnboardingCard') === null) localStorage.setItem('hasDismissedOnboardingCard', 'true');
+} catch (_) {}
+"#;
+const INIT_NAME: &str = "nakhla-init.js";
+
+/// (content type, bytes) of `/pre/<file>` from the installed editor (index.html loads INIT_JS first).
 fn file(data: &Path, target: &str) -> Option<(&'static str, Vec<u8>)> {
     let (name, kind) = name_of(target)?;
+    if name == INIT_NAME {
+        return Some((kind, INIT_JS.as_bytes().to_vec()));
+    }
     let dir = crate::vscode::installed_root(data)?;
-    std::fs::read(dir.join("out/vs/workbench/contrib/webview/browser/pre").join(name)).ok().map(|b| (kind, b))
+    let body = std::fs::read(dir.join("out/vs/workbench/contrib/webview/browser/pre").join(name)).ok()?;
+    Some((kind, if name == "index.html" { with_init(&body) } else { body }))
+}
+
+/// index.html with `<script src="nakhla-init.js">` first in its head (its CSP allows 'self' scripts).
+pub fn with_init(html: &[u8]) -> Vec<u8> {
+    let s = String::from_utf8_lossy(html);
+    match s.find("<head>") {
+        Some(i) => format!("{}<script src=\"{INIT_NAME}\"></script>{}", &s[..i + 6], &s[i + 6..]).into_bytes(),
+        None => html.to_vec(),
+    }
 }
 
 /// (file name, content type) asked for by `/pre/<file>` (query ignored); only plain names.
@@ -171,6 +194,9 @@ mod tests {
         assert!(name_of("/pre/.hidden.js").is_none());
         assert!(name_of("/pre/style.css").is_none());
         assert!(name_of("/other/index.html").is_none());
+        let h = String::from_utf8(with_init(b"<html><head><meta charset=x></head></html>")).unwrap();
+        assert_eq!(h, "<html><head><script src=\"nakhla-init.js\"></script><meta charset=x></head></html>");
+        assert_eq!(name_of("/pre/nakhla-init.js"), Some(("nakhla-init.js", "text/javascript; charset=utf-8")));
         let s = init_script("http://127.0.0.1:5000", "http://{{uuid}}.localhost:6000/pre/");
         assert!(s.contains(r#""http://{{uuid}}.localhost:6000/pre/""#) && s.contains(r#"location.origin !== "http://127.0.0.1:5000""#));
     }

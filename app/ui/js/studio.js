@@ -226,7 +226,8 @@ addMessageAction((m) => {
   if (!blocks.length) return null;
   return h('button', { class: 'msg-act code-open', title: t('code.openInStudio'), 'aria-label': t('code.openInStudio'), onclick: async () => {
     try {
-      await invoke('vscode_snippet', { code: blocks[0].code, lang: blocks[0].lang });
+      const title = (window.nakhla.chat().chat || {}).title || null;
+      await invoke('vscode_snippet', { code: blocks[0].code, lang: blocks[0].lang, title });
       await window.nakhla.go('studio');
     } catch (e) {
       toast(errText(e), true);

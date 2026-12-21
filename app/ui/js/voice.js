@@ -429,8 +429,11 @@ export async function translateFile(file, pick = null) {
     const r = await invoke('translate_build', { id: parsed.id, translations: list, lang: target, suffix: lang[1] });
     panel();
     if (r.saved) {
-      toast(t('tr.saved'));
-      invoke('translate_reveal', { path: r.path });
+      // The result stays above the box (file name + "show in folder"); nothing opens by itself.
+      const name = String(r.path).split(/[\\/]/).pop();
+      const shown = h('button', { class: 'btn btn-p btn-sm', id: 'tr-reveal', text: t('tr.show'), onclick: () => invoke('translate_reveal', { path: r.path }).catch((e) => toast(errText(e), true)) });
+      const close = h('button', { class: 'btn btn-g btn-sm', text: t('tr.close'), onclick: () => panel() });
+      panel(note(t('tr.done', { f: iso(name) })), shown, close);
     }
     return r;
   } catch (e) {

@@ -163,6 +163,8 @@ listen('chat-done', async (d) => {
     s.msg.timings = { predicted_per_second: d.stats.tps, predicted_n: d.stats.tokens };
     if (d.stats.stopped) s.msg.stopped = true;
     s.msg.model = d.model;
+    const conn = C.engine && C.engine.connection;
+    if (conn && conn.model === d.model && conn.model_id) s.msg.model_id = conn.model_id;
   }
   C.streaming = null;
   await save();
@@ -304,7 +306,7 @@ function msgEl(m, live) {
   if (m.error) info.push(h('span', { class: 'err', text: t('chat.err', { e: errText(m.error) }) }));
   if (m.stopped) info.push(h('span', { text: t('chat.stopped') }));
   if (m.timings && m.timings.predicted_per_second) info.push(h('span', {}, h('bdi', { class: 'n', text: m.timings.predicted_per_second.toFixed(1) }), ` ${t('chat.tps', { n: '' }).trim()}`));
-  if (m.model) info.push(h('span', { class: 'ltr', text: m.model }));
+  if (m.model) info.push(h('span', { class: 'ltr', text: modelLabel({ model: m.model, model_id: m.model_id }) }));
   if (!live && m.role === 'assistant' && m.content) msgActions.forEach((f) => info.push(f(m)));
   if (info.length) kids.push(h('div', { class: 'info' }, info));
   if (!live) for (const f of msgExtras) {
