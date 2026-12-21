@@ -188,7 +188,7 @@ export async function showImages(main) {
     ta.onkeydown = (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) draw(ta.value);
     };
-    const seg = h('div', { class: 'seg', id: 'img-size' }, (st.sizes || []).map((s) => h('button', { class: s === I.size ? 'on' : '', 'data-size': s, title: s === st.size ? t('img.size.rec', { s }) : null, onclick: () => {
+    const seg = h('div', { class: 'seg', id: 'img-size' }, (st.sizes || []).map((s) => h('button', { class: s === I.size ? 'on' : '', 'data-size': s, title: s === st.size ? t('img.size.rec', { s: s.replace('x', '×') }) : null, onclick: () => {
       I.size = s;
       seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.size === s));
     } }, h('span', { class: 'n', text: s.replace('x', '×') }))));

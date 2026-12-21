@@ -29,6 +29,8 @@
 :root[data-theme=light] .btn-g { background: var(--panel); border-color: var(--line2); }
 :root[data-theme=light] .btn-g:not(:disabled):hover { background: var(--raised); }
 :root[data-theme=light] .seg button.on { background: var(--tx); color: var(--bg); }
+:root[data-theme=light] .choice.sel { border-color: var(--tx); background: #FFF6D1; }
+:root[data-theme=light] .choice.sel .radio::after { background: var(--acc-tx); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
@@ -40,7 +42,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: balance; }
-.n { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.n { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
 .ltr { direction: ltr; unicode-bidi: isolate; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border: 3px solid var(--bg); }
@@ -125,8 +127,8 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 .hwline b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 
 .prog { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-.bar { height: 3px; background: var(--line); border-radius: 1px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--tx); width: 0; transition: width .3s linear; }
+.bar { height: 4px; background: var(--line2); border-radius: 1px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--chart-1); width: 0; transition: width .3s linear; }
 .bar.ind i { width: 30%; animation: ind 1.3s var(--ease) infinite; }
 @keyframes ind { from { transform: translateX(-120%); } to { transform: translateX(360%); } }
 [dir=rtl] .bar.ind i { animation-name: ind-rtl; }

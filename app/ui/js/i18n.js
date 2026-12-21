@@ -509,8 +509,11 @@ export const DICT = {
 let lang = localStorage.getItem('lang') || 'ar';
 
 export function setLang(l) {
+  const was = lang;
   lang = l === 'en' ? 'en' : 'ar';
   localStorage.setItem('lang', lang);
+  // A notice shown in the old language would stay on the new page for its 5 seconds.
+  if (was !== lang) document.getElementById('toasts')?.replaceChildren();
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));
