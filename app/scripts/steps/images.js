@@ -59,6 +59,14 @@ const step = async ({ page, shot, check, ui, ev, log, data }) => {
 
   // ---- drawing (stand-in server) ----
   await ev(() => window.nakhla.go('images'));
+  // The stand-in program says "no graphics card" (NAKHLA_AI_SD_GPU=0): the page says why it is slow.
+  await page.waitForSelector('#img-prompt', { timeout: 15000 });
+  const slow = await ui.call('images_status');
+  if (slow.gpu) {
+    check(slow.slow && (await ev(() => Boolean(document.getElementById('img-slow')))), 'a card the drawing program cannot see is explained');
+    check(slow.cuda === (await ev(() => Boolean(document.getElementById('img-cuda')))), 'the CUDA build is offered on NVIDIA cards');
+    await shot('images-ar-1b-slow');
+  } else log('note: no graphics card here, slow-drawing notice not checked');
   check(await ev(() => Boolean(document.getElementById('img-prompt') && document.getElementById('img-draw'))), 'prompt box and draw button');
   check(await ev(() => Boolean(document.getElementById('img-empty'))), 'empty gallery says so');
   const st = await ui.call('images_status');
@@ -77,6 +85,7 @@ const step = async ({ page, shot, check, ui, ev, log, data }) => {
   check(/^نخلة على شاطئ.*<sd_cpp_extra_args>\{"sample_params":\{"sample_steps":8\}\}<\/sd_cpp_extra_args>$/.test(req.prompt || ''), 'prompt sent with 8 steps (no chat model: not translated)');
   const list = await ui.call('images_list');
   check(list.length === 1 && list[0].prompt.startsWith('نخلة') && fs.existsSync(path.join(data, 'images', 'gallery', `${list[0].id}.png`)), 'picture and prompt saved in the gallery folder');
+  check(await ev(() => /استغرقت/.test(document.querySelector('.img-card .mt').textContent)), 'the card says how long it took');
   await shot('images-ar-4-done');
 
   // Save a copy (test runs: the data folder's "saved", no dialog).
@@ -154,6 +163,7 @@ step.before = async (ctx) => {
     });
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  ctx.env.NAKHLA_AI_SD_GPU = '0';
   ctx.env.NAKHLA_AI_SD_URL = `http://127.0.0.1:${server.address().port}`;
 };
 

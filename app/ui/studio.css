@@ -3,6 +3,7 @@
 /* ---- Images ---- */
 .page.images .note, .code-page .note { color: var(--faint); font-size: 12.5px; }
 .img-setup { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.img-compose + .img-setup { margin-top: 14px; }
 .img-setup h2 { font-size: 16px; }
 .img-setup .ds { color: var(--mut); margin: 0; max-width: 64ch; }
 .img-setup .img-prog { align-self: stretch; }

@@ -11,11 +11,43 @@ const $ = (id) => document.getElementById(id);
 const ICON_BRUSH = '<path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-2.1.9H6v-3.4a3 3 0 0 1 .9-2.1z"/><path d="M12 6l6 6M4 21h4"/>';
 const hasArabic = (s) => /[\u0600-\u06FF]/.test(s);
 
-const took = (sec) => (sec < 60 ? t('img.sec', { n: Math.max(1, sec) }) : clock(sec));
+const took = (sec) => (sec < 60 ? t('img.sec', { n: Math.max(1, sec) }) : t('img.min', { m: Math.floor(sec / 60), s: sec % 60 }));
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 function progress(done, total) {
   return h('div', { class: total > 0 ? 'bar' : 'bar ind' }, h('i', { style: total > 0 ? `width:${Math.min(100, (done / total) * 100).toFixed(1)}%` : null }));
+}
+
+// Runs the install with its progress in `prog`; the page is painted again when it is done.
+async function runInstall(btn, prog) {
+  btn.disabled = true;
+  prog.hidden = false;
+  prog.replaceChildren(progress(0, 0));
+  const off = await listen('images-progress', (p) => {
+    const label = `${t(`img.stage.${p.stage}`)} · ${fmtSize(p.done || 0)} / ${fmtSize(p.total || 0)}`;
+    prog.replaceChildren(progress(p.done, p.total), h('div', { class: 'pl' }, h('span', { text: label }), h('button', { class: 'btn btn-g btn-sm', text: t('img.cancel'), onclick: () => invoke('images_cancel') })));
+  });
+  try {
+    await invoke('images_install');
+    if (document.querySelector('.page.images')) showImages($('main'));
+  } catch (e) {
+    if (!/cancel/i.test(String(e))) toast(errText(e), true);
+    btn.disabled = false;
+    prog.hidden = true;
+  } finally {
+    off();
+  }
+}
+
+// A graphics card is there but the drawing program only sees the processor (Vulkan driver missing).
+function slowCard(st) {
+  const card = h('div', { class: 'img-setup', id: 'img-slow' }, h('h2', { text: t('img.slow.title') }), h('p', { class: 'ds', text: t(st.cuda ? 'img.slow.cuda' : 'img.slow.driver') }));
+  if (!st.cuda) return card;
+  const prog = h('div', { class: 'img-prog', hidden: true });
+  const btn = h('button', { class: 'btn btn-g', id: 'img-cuda', text: t('img.slow.get') });
+  btn.onclick = () => runInstall(btn, prog);
+  card.append(btn, prog);
+  return card;
 }
 
 // ---- not installed ----
@@ -26,25 +58,7 @@ async function setupCard() {
   const btn = h('button', { class: 'btn btn-p', id: 'img-install', text: t('img.install') });
   card.append(btn, prog);
   invoke('images_plan').then((p) => (text.textContent = t('img.setup.text', { n: fmtSize(p.bytes || 0) }))).catch(() => (text.textContent = t('img.setup.text', { n: '6.5 GB' })));
-  btn.onclick = async () => {
-    btn.disabled = true;
-    prog.hidden = false;
-    prog.replaceChildren(progress(0, 0));
-    const off = await listen('images-progress', (p) => {
-      const label = `${t(`img.stage.${p.stage}`)} · ${fmtSize(p.done || 0)} / ${fmtSize(p.total || 0)}`;
-      prog.replaceChildren(progress(p.done, p.total), h('div', { class: 'pl' }, h('span', { text: label }), h('button', { class: 'btn btn-g btn-sm', text: t('img.cancel'), onclick: () => invoke('images_cancel') })));
-    });
-    try {
-      await invoke('images_install');
-      showImages($('main'));
-    } catch (e) {
-      if (!/cancel/i.test(String(e))) toast(errText(e), true);
-      btn.disabled = false;
-      prog.hidden = true;
-    } finally {
-      off();
-    }
-  };
+  btn.onclick = () => runInstall(btn, prog);
   return card;
 }
 
@@ -102,7 +116,7 @@ export async function draw(text) {
     paintWork();
     const r = await invoke('images_generate', { prompt, size: I.size });
     I.last = r.id;
-    toast(t('img.done', { t: took(Math.floor((Date.now() - I.started) / 1000)) }));
+    toast(t('img.done', { t: took(r.seconds || 0) }));
   } catch (e) {
     if (/image-cancelled/.test(String(e))) toast(t('img.cancelled'));
     else toast(errText(e), true);
@@ -165,6 +179,7 @@ async function paintGallery() {
       const ta = $('img-prompt');
       if (ta) {
         ta.value = m.prompt || '';
+        ta.dispatchEvent(new Event('input'));
         ta.focus();
       }
     } });
@@ -182,9 +197,15 @@ export async function showImages(main) {
   if (!st.program || !st.models) {
     page.append(await setupCard());
   } else {
-    const ta = h('textarea', { id: 'img-prompt', rows: '3', maxlength: '2000', placeholder: t('img.prompt'), dir: 'auto' });
+    const ta = h('textarea', { id: 'img-prompt', rows: '3', maxlength: '2000', placeholder: t('img.prompt') });
+    // dir=auto on an empty box puts the Arabic hint on the left; the page's direction until something is typed.
+    const setDir = () => (ta.value ? (ta.dir = 'auto') : ta.removeAttribute('dir'));
     ta.value = I.prompt;
-    ta.oninput = () => (I.prompt = ta.value);
+    setDir();
+    ta.oninput = () => {
+      I.prompt = ta.value;
+      setDir();
+    };
     ta.onkeydown = (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) draw(ta.value);
     };
@@ -195,6 +216,7 @@ export async function showImages(main) {
     const tr = h('label', { class: 'img-tr' }, h('input', { type: 'checkbox', id: 'img-translate', checked: I.translate ? true : null, onchange: (e) => (I.translate = e.target.checked) }), h('span', { text: t('img.translate') }));
     const drawBtn = h('button', { class: 'btn btn-p', id: 'img-draw', onclick: () => draw(ta.value) }, svg(ICON_BRUSH), h('span', { text: t('img.draw') }));
     page.append(h('div', { class: 'img-compose' }, ta, h('div', { class: 'img-row' }, h('span', { class: 'lbl', text: t('img.size') }), seg, tr, h('span', { class: 'grow' }), drawBtn)));
+    if (st.slow) page.append(slowCard(st));
     if (st.reused) page.append(h('p', { class: 'note', text: t('img.setup.reused') }));
     page.append(h('div', { class: 'img-prog', id: 'img-work', hidden: true }));
   }

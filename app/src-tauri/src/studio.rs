@@ -25,28 +25,32 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 static IMG_INSTALL_CANCEL: AtomicBool = AtomicBool::new(false);
 
 #[tauri::command]
-pub fn images_status(st: S) -> Value {
-    let mut v = images::status(&st.dir);
-    let vram = st.hw().gpu.map(|g| g.vram_mb).unwrap_or(0);
+pub async fn images_status(st: S<'_>) -> Result<Value, String> {
+    let (dir, gpu) = (st.dir.clone(), st.hw().gpu);
+    let vram = gpu.as_ref().map(|g| g.vram_mb).unwrap_or(0);
+    let cuda = gpu.as_ref().map(|g| g.cuda_major).unwrap_or(0);
+    let mut v = blocking(move || images::status(&dir, vram > 0, cuda)).await?;
     v["size"] = json!(images::pick_size(None, vram));
     v["sizes"] = json!(images::SIZES);
     v["gpu"] = json!(vram > 0);
-    v
+    Ok(v)
 }
 
 #[tauri::command]
 pub async fn images_plan(st: S<'_>) -> Result<Value, String> {
     let dir = st.dir.clone();
-    blocking(move || images::plan(&dir)).await?
+    let cuda = st.hw().gpu.map(|g| g.cuda_major).unwrap_or(0);
+    blocking(move || images::plan(&dir, cuda)).await?
 }
 
 /// Downloads the program and models; `images-progress` events {stage, done, total}.
 #[tauri::command]
 pub async fn images_install(app: AppHandle, st: S<'_>) -> Result<Value, String> {
     let dir = st.dir.clone();
-    let gpu = st.hw().gpu.is_some();
+    let hw = st.hw().gpu;
+    let (gpu, cuda) = (hw.is_some(), hw.map(|g| g.cuda_major).unwrap_or(0));
     IMG_INSTALL_CANCEL.store(false, Ordering::Relaxed);
-    blocking(move || images::install(&dir, gpu, &IMG_INSTALL_CANCEL, |stage, done, total| {
+    blocking(move || images::install(&dir, gpu, cuda, &IMG_INSTALL_CANCEL, |stage, done, total| {
         let _ = app.emit("images-progress", json!({"stage": stage, "done": done, "total": total}));
     }))
     .await?

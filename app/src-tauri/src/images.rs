@@ -4,6 +4,9 @@
 //! "--diffusion-fa --offload-to-cpu --cfg-scale 1.0" and 8 steps.
 //! - Program: sd-master-*-bin-win-vulkan-x64.zip (NVIDIA, AMD, Intel) or ...-win-cpu-x64.zip from
 //!   github.com/leejet/stable-diffusion.cpp releases, checked by GitHub's sha256 digest.
+//!   NVIDIA cards whose Vulkan driver is not registered in Windows (it happens: the driver works,
+//!   CUDA works, `vulkaninfo` finds no driver) would draw on the processor, 50 times slower. The
+//!   program's own `--list-devices` tells; then the CUDA 12 build and its runtime are used instead.
 //! - Models (Hugging Face, checked by sha256): leejet/Z-Image-Turbo-GGUF, Comfy-Org/z_image_turbo
 //!   (VAE), unsloth/Qwen3-4B-Instruct-2507-GGUF. Kept in `images/models`, not in `models/`, so
 //!   they never show up as chat models.
@@ -68,7 +71,49 @@ pub fn installed_exe(data: &Path) -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("NAKHLA_AI_SD_SERVER") {
         return Some(PathBuf::from(p));
     }
+    if let Some(p) = cuda_exe(data) {
+        return Some(p);
+    }
     crate::voice::find_file(&root(data).join("bin"), EXE, 3).or_else(|| crate::voice::old_roots().iter().find_map(|r| crate::voice::find_file(&r.join("models").join("images").join("bin"), EXE, 3)))
+}
+
+/// The CUDA build, downloaded only when the Vulkan one finds no card.
+fn cuda_exe(data: &Path) -> Option<PathBuf> {
+    crate::voice::find_file(&root(data).join("bin-cuda"), EXE, 3)
+}
+
+/// Written when the CUDA build did not find the card either, so 1 GB is not downloaded again and again.
+fn cuda_failed(data: &Path) -> PathBuf {
+    root(data).join("cuda-failed")
+}
+
+/// `--list-devices` prints one "name<TAB>description" line per device. Some(true): a graphics
+/// card is there; Some(false): only the processor; None: no such list (older program).
+pub fn sees_gpu(list: &str) -> Option<bool> {
+    let names: Vec<&str> = list.lines().filter_map(|l| l.split_once('\t')).map(|(n, _)| n.trim()).collect();
+    (!names.is_empty()).then(|| names.iter().any(|n| !n.eq_ignore_ascii_case("cpu")))
+}
+
+/// Asks the installed program once per run of the app (a graphics driver does not come and go).
+fn gpu_state(exe: &Path) -> Option<bool> {
+    if let Ok(v) = std::env::var("NAKHLA_AI_SD_GPU") {
+        return Some(v == "1");
+    }
+    static SEEN: OnceLock<Mutex<std::collections::HashMap<PathBuf, Option<bool>>>> = OnceLock::new();
+    let seen = SEEN.get_or_init(Default::default);
+    if let Some(v) = seen.lock().unwrap().get(exe) {
+        return *v;
+    }
+    let mut cmd = crate::util::hidden(exe);
+    cmd.arg("--list-devices").current_dir(exe.parent().unwrap_or(Path::new(".")));
+    let v = sees_gpu(&crate::util::run_capture(cmd, Duration::from_secs(20)).1);
+    seen.lock().unwrap().insert(exe.to_path_buf(), v);
+    v
+}
+
+/// The installed program draws on the processor although there is an NVIDIA card with CUDA 12+.
+fn needs_cuda(data: &Path, cuda: u32) -> bool {
+    cuda >= 12 && !cuda_failed(data).is_file() && cuda_exe(data).is_none() && installed_exe(data).is_some_and(|e| gpu_state(&e) == Some(false))
 }
 
 /// Tests: an already running server that answers like sd-server (no program, no models).
@@ -76,15 +121,19 @@ fn fake_url() -> Option<String> {
     std::env::var("NAKHLA_AI_SD_URL").ok().filter(|u| !u.is_empty()).map(|u| u.trim_end_matches('/').to_string())
 }
 
-pub fn status(data: &Path) -> Value {
+/// `slow`: this computer has a graphics card but the program would draw on the processor;
+/// `cuda`: the CUDA build would fix that.
+pub fn status(data: &Path, gpu: bool, cuda: u32) -> Value {
     if fake_url().is_some() {
-        return json!({"program": true, "models": true, "reused": false});
+        let slow = gpu && std::env::var("NAKHLA_AI_SD_GPU").as_deref() == Ok("0");
+        return json!({"program": true, "models": true, "reused": false, "slow": slow, "cuda": slow && cuda >= 12});
     }
     let exe = installed_exe(data);
+    let slow = gpu && exe.as_ref().is_some_and(|e| gpu_state(e) == Some(false));
     let files: Vec<Option<PathBuf>> = FILES.iter().map(|f| model_file(data, f.0)).collect();
     let own = |p: &PathBuf| p.starts_with(data);
     let reused = exe.as_ref().is_some_and(|p| !own(p)) || files.iter().flatten().any(|p| !own(p));
-    json!({"program": exe.is_some(), "models": files.iter().all(Option::is_some), "reused": reused, "running": running()})
+    json!({"program": exe.is_some(), "models": files.iter().all(Option::is_some), "reused": reused, "running": running(), "slow": slow, "cuda": slow && needs_cuda(data, cuda)})
 }
 
 fn hf_entry(repo: &str, file: &str) -> Result<Value, String> {
@@ -93,7 +142,7 @@ fn hf_entry(repo: &str, file: &str) -> Result<Value, String> {
 }
 
 /// What still has to be downloaded: total bytes and whether the program is missing.
-pub fn plan(data: &Path) -> Result<Value, String> {
+pub fn plan(data: &Path, cuda: u32) -> Result<Value, String> {
     let mut bytes = 0u64;
     for (key, repo, file) in FILES {
         if model_file(data, key).is_none() {
@@ -103,6 +152,9 @@ pub fn plan(data: &Path) -> Result<Value, String> {
     let program = installed_exe(data).is_none();
     if program {
         bytes += 60 * 1024 * 1024; // the Vulkan build, about 60 MB
+    } else if needs_cuda(data, cuda) {
+        let rels = crate::util::get_json(RELEASES_API).map_err(|e| format!("image-install: {e}"))?;
+        bytes += pick_cuda(&rels).ok_or("image-install: no CUDA build")?.iter().filter_map(|a| a.size).sum::<u64>();
     }
     Ok(json!({"bytes": bytes, "program": program}))
 }
@@ -117,12 +169,60 @@ pub fn pick_asset(releases: &Value, gpu: bool) -> Option<(String, String, Option
     })
 }
 
+pub struct Asset {
+    name: String,
+    url: String,
+    size: Option<u64>,
+    sha: Option<String>,
+    tag: String,
+}
+
+/// The newest release that has both the CUDA 12 build and its runtime (cublas, cudart, cufft).
+pub fn pick_cuda(releases: &Value) -> Option<[Asset; 2]> {
+    releases.as_array()?.iter().filter(|r| r["draft"] != json!(true)).find_map(|r| {
+        let get = |ok: &dyn Fn(&str) -> bool| {
+            let a = r["assets"].as_array()?.iter().find(|a| a["name"].as_str().is_some_and(ok))?;
+            Some(Asset { name: a["name"].as_str()?.into(), url: a["browser_download_url"].as_str()?.into(), size: a["size"].as_u64(), sha: crate::engines::digest_sha(a), tag: r["tag_name"].as_str().unwrap_or("sd").into() })
+        };
+        Some([get(&|n| n.starts_with("sd-master-") && n.ends_with("-bin-win-cuda12-x64.zip"))?, get(&|n| n.starts_with("cudart-") && n.contains("win-cu12") && n.ends_with(".zip"))?])
+    })
+}
+
+/// Downloads the CUDA build into `bin-cuda`; kept only when it really finds the card.
+fn install_cuda(data: &Path, cancel: &AtomicBool, progress: &mut impl FnMut(&str, u64, u64)) -> Result<(), String> {
+    let dir = root(data);
+    let rels = crate::util::get_json(RELEASES_API).map_err(|e| format!("image-install: {e}"))?;
+    let parts = pick_cuda(&rels).ok_or("image-install: no CUDA build in recent releases")?;
+    let total: u64 = parts.iter().filter_map(|a| a.size).sum();
+    let work = dir.join("downloads").join("cuda");
+    let _ = std::fs::remove_dir_all(&work);
+    let mut before = 0;
+    for a in &parts {
+        let zip = dir.join("downloads").join(&a.name);
+        crate::download::download(&a.url, &zip, a.size, a.sha.as_deref(), cancel, |d, _| progress("cuda", before + d, total)).map_err(|e| format!("image-install: {e}"))?;
+        before += a.size.unwrap_or(0);
+        crate::engines::unzip(&zip, &work).map_err(|e| format!("image-install: {e}"))?;
+        let _ = std::fs::remove_file(&zip);
+    }
+    let exe = crate::voice::find_file(&work, EXE, 3).ok_or(format!("image-install: {EXE} not in the CUDA build"))?;
+    if gpu_state(&exe) != Some(true) {
+        let _ = std::fs::remove_dir_all(&work);
+        let _ = std::fs::write(cuda_failed(data), &parts[0].tag);
+        return Err("image-cuda".into());
+    }
+    let target = dir.join("bin-cuda");
+    let _ = std::fs::remove_dir_all(&target);
+    std::fs::create_dir_all(&target).map_err(|e| format!("image-install: {e}"))?;
+    std::fs::rename(&work, target.join(safe_name(&parts[0].tag))).map_err(|e| format!("image-install: {e}"))
+}
+
 fn safe_name(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect()
 }
 
-/// Downloads what is missing. `progress(stage, done, total)`, stage "program" | "diffusion" | "vae" | "llm".
-pub fn install(data: &Path, gpu: bool, cancel: &AtomicBool, mut progress: impl FnMut(&str, u64, u64)) -> Result<Value, String> {
+/// Downloads what is missing. `progress(stage, done, total)`, stage "program" | "cuda" | "diffusion" | "vae" | "llm".
+/// `cuda`: the driver's CUDA major version, 0 without an NVIDIA card.
+pub fn install(data: &Path, gpu: bool, cuda: u32, cancel: &AtomicBool, mut progress: impl FnMut(&str, u64, u64)) -> Result<Value, String> {
     let dir = root(data);
     if installed_exe(data).is_none() {
         let rels = crate::util::get_json(RELEASES_API).map_err(|e| format!("image-install: {e}"))?;
@@ -137,6 +237,13 @@ pub fn install(data: &Path, gpu: bool, cancel: &AtomicBool, mut progress: impl F
             return Err(format!("image-install: {EXE} not in {name}"));
         }
     }
+    if needs_cuda(data, cuda) {
+        match install_cuda(data, cancel, &mut progress) {
+            // Drawing still works on the processor: go on with the models of a first install.
+            Err(e) if e == "image-cuda" && FILES.iter().any(|f| model_file(data, f.0).is_none()) => {}
+            r => r?,
+        }
+    }
     for (key, repo, file) in FILES {
         if model_file(data, key).is_some() {
             continue;
@@ -147,7 +254,7 @@ pub fn install(data: &Path, gpu: bool, cancel: &AtomicBool, mut progress: impl F
         let dest = own_model(data, key).ok_or("image-install")?;
         crate::download::download(&format!("{}/{repo}/resolve/main/{file}", hf()), &dest, Some(size), sha.as_deref(), cancel, |d, t| progress(key, d, t)).map_err(|e| format!("image-install: {e}"))?;
     }
-    Ok(status(data))
+    Ok(status(data, gpu, cuda))
 }
 
 /// The prompt as sent: no smuggled server options, trimmed, at most 2000 characters.
@@ -274,7 +381,7 @@ pub fn generate(data: &Path, prompt: &str, size: &str) -> Result<Value, String> 
     if text.is_empty() {
         return Err("image-failed: empty prompt".into());
     }
-    if fake_url().is_none() && (installed_exe(data).is_none() || !status(data)["models"].as_bool().unwrap_or(false)) {
+    if fake_url().is_none() && (installed_exe(data).is_none() || FILES.iter().any(|f| model_file(data, f.0).is_none())) {
         return Err("image-missing".into());
     }
     let cancel = Arc::new(AtomicBool::new(false));
@@ -407,6 +514,21 @@ mod tests {
         assert_eq!((n.as_str(), u.as_str(), s, tag.as_str()), ("sd-master-2-bin-win-vulkan-x64.zip", "v", Some(7), "master-2"));
         assert_eq!(sha.unwrap().len(), 64);
         assert_eq!(pick_asset(&rels, false).unwrap().1, "c");
+    }
+
+    #[test]
+    fn devices_and_the_cuda_build() {
+        assert_eq!(sees_gpu("load_backend: loaded CPU backend\r\nCPU\t12th Gen Intel(R) Core(TM) i5-12400F\r\n"), Some(false));
+        assert_eq!(sees_gpu("CUDA0\tNVIDIA GeForce RTX 5070\nCPU\tIntel"), Some(true));
+        assert_eq!(sees_gpu("Vulkan0\tAMD Radeon"), Some(true));
+        assert_eq!(sees_gpu("error: unknown argument: --list-devices"), None);
+        let a = |n: &str, s: u64| json!({"name": n, "browser_download_url": n, "size": s});
+        let rels = json!([
+            {"tag_name": "new", "assets": [a("sd-master-3-bin-win-cuda12-x64.zip", 1)]},
+            {"tag_name": "master-2", "assets": [a("cudart-sd-bin-win-cu12-x64.zip", 5), a("sd-master-2-bin-win-cuda12-x64.zip", 4)]}
+        ]);
+        let p = pick_cuda(&rels).unwrap();
+        assert_eq!((p[0].name.as_str(), p[1].name.as_str(), p[0].tag.as_str()), ("sd-master-2-bin-win-cuda12-x64.zip", "cudart-sd-bin-win-cu12-x64.zip", "master-2"));
     }
 
     #[test]
