@@ -135,10 +135,7 @@ pub fn run(from: &Path, data: &Path, s: &mut Settings) -> Value {
     let mag_from = from.join("magnitude").join("home").join(".magnitude");
     let mag_to = data.join("engines").join("magnitude").join("home").join(".magnitude");
     let magnitude_files = link_dir(&mag_from.join("models").join("hub"), &mag_to.join("models").join("hub"));
-    if mag_from.join("state").join("models.json").exists() && !mag_to.join("state").join("models.json").exists() {
-        let _ = std::fs::create_dir_all(mag_to.join("state"));
-        let _ = std::fs::copy(mag_from.join("state").join("models.json"), mag_to.join("state").join("models.json"));
-    }
+    // Not its `state` folder: Magnitude refuses to start when anyone but itself created that one.
     let models = crate::models::scan(&s.model_dirs.iter().map(PathBuf::from).collect::<Vec<_>>(), &crate::models::catalog());
     let summary = json!({
         "from": from, "at": crate::util::now_ms(), "chats": chats, "models": models.len(),
@@ -169,6 +166,8 @@ mod tests {
         let hub = old.join("magnitude/home/.magnitude/models/hub/models--org--m/blobs");
         std::fs::create_dir_all(&hub).unwrap();
         std::fs::write(hub.join("abc"), b"weights").unwrap();
+        std::fs::create_dir_all(old.join("magnitude/home/.magnitude/state")).unwrap();
+        std::fs::write(old.join("magnitude/home/.magnitude/state/models.json"), b"{}").unwrap();
 
         let mut s = Settings::default();
         let r = run(&old, &data, &mut s);
@@ -179,6 +178,7 @@ mod tests {
         assert!(data.join("knowledge/index.json").exists());
         assert_eq!(r["magnitude_files"], 1);
         assert_eq!(std::fs::read(data.join("engines/magnitude/home/.magnitude/models/hub/models--org--m/blobs/abc")).unwrap(), b"weights");
+        assert!(!data.join("engines/magnitude/home/.magnitude/state").exists(), "Magnitude must create its own state folder");
         assert!(done(&data));
         assert!(!serde_json::to_string(&s).unwrap().contains("secret"));
         // The old folder is untouched.

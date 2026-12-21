@@ -147,6 +147,8 @@ async function loadModels() {
   for (const d of r.downloads || []) ob.dl[d.id] = ob.dl[d.id] || d;
   list.replaceChildren();
   if (r.needs_engine) {
+    // Stopped with an error: the reason and a retry are above (paintEngineLine), nothing is being prepared.
+    if (ob.eng && ob.eng.engine === ob.engine && ob.eng.phase === 'error') return;
     list.append(progress(0, 0, t('ob.model.engineprep')));
     return;
   }
@@ -257,7 +259,13 @@ function paintEngineLine() {
     const name = (ob.engines?.engines || []).find((e) => e.info.id === ob.engine)?.info.name || ob.engine;
     box.append(h('div', { style: 'margin-bottom:18px' }, progress(s.done, s.total, `${name} · ${s.total ? t('prog.of', { a: size(s.done), b: size(s.total) }) : t('st.installing')}`)));
   } else if (s && s.engine === ob.engine && s.phase === 'error') {
-    box.append(h('div', { class: 'err', style: 'margin-bottom:18px', text: errText(s.error) }));
+    const again = h('button', { class: 'btn btn-g', id: 'ob-engretry', text: t('ob.engine.retry') });
+    again.onclick = async () => {
+      again.disabled = true;
+      await invoke('engine_start', { engine: ob.engine, model: ob.engine === 'magnitude' ? '' : ob.model || '' }).catch((e) => toast(errText(e), true));
+      if (ob.engine === 'magnitude') loadModels();
+    };
+    box.append(h('div', { class: 'err', style: 'margin-bottom:12px', text: errText(s.error) }), h('div', { style: 'margin-bottom:18px' }, again));
   }
 }
 

@@ -75,6 +75,8 @@ export const DICT = {
     'settings.update': 'التحديثات', 'settings.update.check': 'ابحث عن تحديث', 'settings.update.none': 'عندك آخر نسخة.', 'settings.update.found': 'نسخة جديدة: {v}', 'settings.update.off': 'التحديث غير مفعّل في هذه النسخة.',
     'settings.version': 'النسخة {v}',
     'err.disk-full': 'المساحة على القرص لا تكفي.', 'err.network': 'مشكلة في الاتصال بالإنترنت.', 'err.engine-not-ready': 'المحرك غير جاهز.', 'err.model-missing': 'ملف الموديل غير موجود. نزّله من «الموديلات».',
+    'err.engine-exited': 'توقف المحرك وهو يبدأ. أعد المحاولة، أو اختر محركاً آخر.', 'err.engine-crashed': 'توقف المحرك أكثر من مرة. أعد تشغيله، أو اختر محركاً آخر.', 'err.start-timeout': 'تأخر المحرك في البدء أكثر من اللازم. أعد المحاولة.',
+    'ob.engine.retry': 'أعد المحاولة',
     'err.generic': 'حدث خطأ.',
     'chat.attach': 'إرفاق ملف أو صورة', 'chat.remove': 'إزالة', 'chat.pages': '{n} صفحة', 'chat.chars': '{n} حرف',
     'chat.fileCut': '[… باقي الملف لم يُرسل لأنه أطول من ذاكرة المحادثة …]', 'chat.summarizeFile': 'لخّص هذا الملف بالعربية.',
@@ -327,6 +329,8 @@ export const DICT = {
     'settings.update': 'Updates', 'settings.update.check': 'Check for updates', 'settings.update.none': 'You have the latest version.', 'settings.update.found': 'New version: {v}', 'settings.update.off': 'Updates are off in this build.',
     'settings.version': 'Version {v}',
     'err.disk-full': 'Not enough disk space.', 'err.network': 'Internet connection problem.', 'err.engine-not-ready': 'The engine is not ready.', 'err.model-missing': 'The model file is missing. Download it from Models.',
+    'err.engine-exited': 'The engine stopped while starting. Try again, or choose another engine.', 'err.engine-crashed': 'The engine stopped more than once. Start it again, or choose another engine.', 'err.start-timeout': 'The engine took too long to start. Try again.',
+    'ob.engine.retry': 'Try again',
     'err.generic': 'Something went wrong.',
     'chat.attach': 'Attach a file or picture', 'chat.remove': 'Remove', 'chat.pages': '{n} pages', 'chat.chars': '{n} characters',
     'chat.fileCut': '[… the rest of the file was not sent because it is longer than the chat memory …]', 'chat.summarizeFile': 'Summarize this file.',
@@ -538,5 +542,10 @@ export function errText(e) {
   const s = String(e || '');
   const code = s.split(/[\n:]/)[0].trim();
   const k = `err.${code}`;
+  if (['engine-exited', 'engine-crashed', 'start-timeout'].includes(code)) {
+    // What the engine said last, after our own line; it holds the reason.
+    const said = s.split('\n').slice(1).map((l) => l.trim()).filter((l) => l && !/^nakhla(-host)?:/.test(l)).pop() || '';
+    return said ? `${t(k)}\n\u2066${said.length > 300 ? `${said.slice(0, 300)}…` : said}\u2069` : t(k);
+  }
   return DICT[lang][k] ? t(k) : s.slice(0, 160) || t('err.generic');
 }

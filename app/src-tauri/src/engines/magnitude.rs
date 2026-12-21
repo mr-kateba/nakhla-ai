@@ -162,9 +162,25 @@ pub fn install(dir: &Path, cancel: &AtomicBool, progress: Progress) -> Result<Pa
     installed(dir).map(|x| x.1).ok_or_else(|| "magnitude-missing".into())
 }
 
+/// Magnitude keeps `state` private to itself and refuses to start ("couldn't take ownership of its
+/// data folder") when something else created it. Nakhla AI 2.0.0 and 2.0.1 did, importing from 1.x.
+/// Such a folder never got Magnitude's own lock file: it is set aside and Magnitude makes a new one.
+fn heal_state(dir: &Path) {
+    let data = home(dir).join(".magnitude");
+    let state = data.join("state");
+    if !state.is_dir() || state.join("application.lock").exists() {
+        return;
+    }
+    let aside = (0..100).map(|n| data.join(format!("state-imported{}", if n == 0 { String::new() } else { format!("-{n}") }))).find(|p| !p.exists());
+    if let Some(p) = aside {
+        let _ = std::fs::rename(&state, p);
+    }
+}
+
 pub fn launch(dir: &Path) -> Result<(Launch, Connection), String> {
     let (version, exe) = installed(dir).ok_or("magnitude-missing")?;
     write_config(dir, &version);
+    heal_state(dir);
     let host = dir.join("nakhla-host.ps1");
     std::fs::write(&host, HOST_PS1).map_err(|e| e.to_string())?;
     let port = crate::util::free_port();
@@ -257,6 +273,21 @@ mod tests {
         let mut bad = good.clone();
         bad["release"]["sha256"] = json!("xyz");
         assert!(check_offer(&bad).is_err());
+    }
+    #[test]
+    fn a_state_folder_magnitude_did_not_make_is_set_aside() {
+        let dir = std::env::temp_dir().join(format!("nakhla-mag-{}", crate::util::now_ms()));
+        let data = home(&dir).join(".magnitude");
+        std::fs::create_dir_all(data.join("state")).unwrap();
+        std::fs::write(data.join("state/models.json"), b"{}").unwrap();
+        heal_state(&dir);
+        assert!(!data.join("state").exists() && data.join("state-imported/models.json").exists());
+        // Its own folder (with its lock file) stays.
+        std::fs::create_dir_all(data.join("state")).unwrap();
+        std::fs::write(data.join("state/application.lock"), b"").unwrap();
+        heal_state(&dir);
+        assert!(data.join("state/application.lock").exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
     #[test]
     fn host_script_is_bundled() {

@@ -125,6 +125,7 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 .hwline div:last-child { border-inline-end: 0; }
 .hwline span { display: block; color: var(--faint); font-size: 12px; }
 .hwline b { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.hwline b.n { direction: inherit; }
 
 .prog { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .bar { height: 4px; background: var(--line2); border-radius: 1px; overflow: hidden; }
@@ -135,7 +136,7 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 @keyframes ind-rtl { from { transform: translateX(120%); } to { transform: translateX(-360%); } }
 .prog .pl { display: flex; justify-content: space-between; color: var(--mut); font-size: 12.5px; gap: 12px; }
 .prog .pl .btn-ghost { height: 26px; font-size: 12.5px; }
-.err { color: var(--bad); font-size: 13px; }
+.err { color: var(--bad); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
 .more { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); }
 .more svg { width: 14px; height: 14px; }
 
