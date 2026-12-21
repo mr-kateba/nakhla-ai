@@ -140,7 +140,7 @@ addContextProvider(async (question, settings) => {
   if (!settings.brain_enabled || !(settings.brain_folders || []).length || settings.kb_in_chat || !OWN_FILES.test(question || '')) return null;
   const found = await invoke('kb_search', { question, limit: 5 });
   if (!found.length) return null;
-  const blocks = found.map((p, i) => `[${i + 1}] ${p.file}\n${p.text}`).join('\n\n').slice(0, 12000);
+  const blocks = found.map((p, i) => `[${i + 1}] ${p.name}\n${p.text}`).join('\n\n').slice(0, 12000);
   return { system: `${t('kb.context')}\n\n${blocks}`, sources: found.map((p) => ({ title: p.name, url: '', file: p.file })) };
 });
 

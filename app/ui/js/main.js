@@ -1,4 +1,4 @@
-import { invoke, listen, win, toast } from './api.js';
+import { invoke, listen, win, toast, loadModelNames, modelLabel } from './api.js';
 import { t, setLang, DICT, errText } from './i18n.js';
 import { openOnboarding, wireOnboarding, onboardingState, obTest } from './onboarding.js';
 import { showChat, refreshList, openChat, chatState, send } from './chat.js';
@@ -52,7 +52,7 @@ function paintStatus(s) {
   const el = $('eng-status');
   const dot = el.querySelector('.dot');
   dot.className = `dot ${s.phase === 'ready' ? 'ok' : s.phase === 'error' ? 'bad' : s.phase === 'stopped' || !s.phase ? '' : 'warn'}`;
-  const model = s.connection ? ` · ${s.connection.model}` : '';
+  const model = s.connection ? ` · ${modelLabel(s.connection)}` : '';
   el.querySelector('span').textContent = `${t(`st.${s.phase || 'stopped'}`)}${model}`;
   el.title = el.querySelector('span').textContent;
 }
@@ -106,6 +106,7 @@ async function boot() {
       if (cur.onboarded && cur.model === d.id && st.phase !== 'ready') invoke('engine_start', {}).catch((e) => toast(errText(e), true));
     }
   });
+  loadModelNames().then(() => invoke('engine_state')).then(paintStatus, () => {});
   paintStatus(await invoke('engine_state'));
   if (!s.onboarded) openOnboarding(s, () => go('chat'));
   else {

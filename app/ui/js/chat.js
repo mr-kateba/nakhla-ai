@@ -1,5 +1,5 @@
 // The chat screen: list of saved chats, messages, streaming replies.
-import { invoke, listen, h, svg, ICON, progress, toast } from './api.js';
+import { invoke, listen, h, svg, ICON, progress, toast, modelLabel } from './api.js';
 import { t, errText, size } from './i18n.js';
 import { render as md } from './md.js';
 import { kindOf, extractFile, imageDataUrl } from './docs.js';
@@ -279,7 +279,7 @@ export async function showChat(main) {
 function paintHead() {
   const s = C.engine || {};
   const conn = s.connection;
-  $('chat-model').textContent = conn ? conn.model : '';
+  $('chat-model').textContent = modelLabel(conn);
   $('chat-meta').textContent = conn ? conn.engine : '';
 }
 

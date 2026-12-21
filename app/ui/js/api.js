@@ -50,6 +50,21 @@ export const ICON = {
   export: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14v6h14v-6"/>',
 };
 
+// The catalog's name of the running model ("Gemma 4 12B"), not its file name; the file name when
+// the model is not in the catalog (the user's own file).
+let MODEL_NAMES = null;
+export async function loadModelNames() {
+  if (MODEL_NAMES) return MODEL_NAMES;
+  try {
+    const r = await invoke('models_overview', { engine: 'llamacpp' });
+    MODEL_NAMES = Object.fromEntries((r.models || []).filter((m) => m.id && m.name).map((m) => [m.id, m.name]));
+  } catch {
+    MODEL_NAMES = {};
+  }
+  return MODEL_NAMES;
+}
+export const modelLabel = (conn) => (conn ? (MODEL_NAMES && conn.model_id && MODEL_NAMES[conn.model_id]) || conn.model || '' : '');
+
 export function toast(msg, bad = false) {
   const box = document.getElementById('toasts');
   // The same notice again (several settings changed in a row) replaces the old one instead of stacking.
