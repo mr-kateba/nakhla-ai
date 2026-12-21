@@ -11,6 +11,8 @@ import { showTools } from './tools.js';
 import './personas.js';
 import './memory.js';
 import './voice.js';
+import { showImages } from './images.js';
+import { showStudio, setStudioVisible } from './studio.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';
@@ -18,6 +20,7 @@ let page = 'chat';
 async function go(p) {
   page = p;
   document.querySelectorAll('.nav').forEach((n) => n.classList.toggle('on', n.dataset.page === p));
+  if (p !== 'studio') await setStudioVisible(false);
   const main = $('main');
   if (p === 'chat') await showChat(main);
   else if (p === 'models') await showModels(main);
@@ -25,6 +28,8 @@ async function go(p) {
   else if (p === 'library') await showLibrary(main);
   else if (p === 'tools') await showTools(main);
   else if (p === 'device') await showDevice(main);
+  else if (p === 'images') await showImages(main);
+  else if (p === 'studio') await showStudio(main);
   else if (p === 'settings') await showSettings(main, { reopenOnboarding, applyMode });
   refreshList();
 }

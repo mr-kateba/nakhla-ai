@@ -1,0 +1,55 @@
+/* Images page (js/images.js) and VS Code page (js/studio.js). */
+
+/* ---- Images ---- */
+.page.images .note, .code-page .note { color: var(--faint); font-size: 12.5px; }
+.img-setup { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.img-setup h2 { font-size: 16px; }
+.img-setup .ds { color: var(--mut); margin: 0; max-width: 64ch; }
+.img-setup .img-prog { align-self: stretch; }
+.img-compose { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
+.img-compose:focus-within { border-color: var(--line2); }
+.img-compose textarea { display: block; width: 100%; min-height: 84px; max-height: 240px; resize: vertical; border: 0; outline: 0; background: none; padding: 14px 16px 8px; line-height: 1.65; font-size: 15px; }
+.img-compose textarea::placeholder { color: var(--faint); }
+.img-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px 10px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+[dir=rtl] .img-row { padding: 8px 16px 10px 10px; }
+.img-row .lbl { color: var(--mut); font-size: 12.5px; }
+.img-row .seg { width: auto; }
+.img-row .grow { flex: 1; }
+.img-tr { display: inline-flex; align-items: center; gap: 6px; color: var(--mut); font-size: 12.5px; cursor: pointer; }
+.img-tr input { accent-color: var(--acc); margin: 0; }
+.img-prog { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.img-prog .pl { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--mut); font-size: 12.5px; }
+.img-prog .pl > span:first-child { flex: 1; }
+.page.images .bar i, .code-page .bar i, .code-loading .bar i { background: var(--acc); }
+.img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding-top: 6px; }
+.img-grid .empty { grid-column: 1 / -1; color: var(--faint); padding: 10px 0; margin: 0; }
+.img-card { margin: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); display: flex; flex-direction: column; overflow: hidden; }
+.img-card.new { border-color: var(--acc); }
+.img-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--bg2); }
+.img-card figcaption { padding: 10px 12px 4px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.img-card .pr { font-size: 13px; color: var(--tx); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; unicode-bidi: plaintext; }
+.img-card .mt { display: flex; gap: 12px; color: var(--faint); font-size: 12px; }
+.img-card .acts { display: flex; gap: 2px; align-items: center; padding: 4px 8px 10px; flex-wrap: wrap; }
+.img-card .acts .btn-ghost { height: 28px; font-size: 12.5px; }
+
+/* ---- VS Code ---- */
+.code-page .code-points { margin: 0 0 16px; padding-inline-start: 20px; color: var(--mut); display: flex; flex-direction: column; gap: 4px; }
+.code-warn { border: 1px solid var(--line); border-inline-start: 2px solid var(--warn); border-radius: var(--r); padding: 10px 14px; background: var(--panel); color: var(--mut); font-size: 13px; margin-bottom: 10px; }
+.code-warn b { color: var(--tx); font-weight: 600; }
+.code-page #code-install { margin-top: 6px; }
+.code-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.code-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.code-bar-title { font: 600 13.5px var(--head); flex: none; }
+.code-folder { color: var(--mut); font: 12px Consolas, 'Cascadia Mono', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 38%; }
+.code-ver { color: var(--faint); font-size: 12px; white-space: nowrap; }
+.code-bar .grow { flex: 1; }
+.code-bar .btn.on { border-color: var(--acc); }
+#code-ask { padding: 10px 12px 0; }
+#code-ask .banner { max-width: none; margin: 0; }
+.code-note { margin: 10px 12px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r); font-size: 13px; color: var(--mut); background: var(--panel); }
+.code-note.error { border-inline-start: 2px solid var(--bad); color: var(--tx); }
+.code-note.ok { border-inline-start: 2px solid var(--ok); color: var(--tx); }
+.code-page .code-note { margin: 12px 0 0; }
+.code-host { flex: 1; min-height: 0; position: relative; background: var(--bg); }
+.code-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--mut); font-size: 13px; }
+.code-loading .bar { width: 180px; }

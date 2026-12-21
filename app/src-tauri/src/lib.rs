@@ -3,11 +3,13 @@ mod api;
 mod chat;
 mod chatmgmt;
 mod chats;
+mod coder;
 mod device;
 mod download;
 mod engines;
 mod features;
 mod hardware;
+mod images;
 mod knowledge;
 mod mcp;
 mod migrate;
@@ -17,10 +19,12 @@ mod quick;
 mod settings;
 mod tasks;
 mod speech;
+mod studio;
 mod translate;
 mod tts;
 mod util;
 mod voice;
+mod vscode;
 mod web;
 
 use engines::{Manager, StartOptions};
@@ -405,7 +409,9 @@ pub fn run() {
             device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key, device::api_set_port,
             quick::quick_status, quick::quick_set, quick::quick_context, quick::quick_hide, quick::quick_replace, quick::quick_to_chat, quick::quick_open_test,
             speech::voice_status, speech::voice_install, speech::voice_cancel, speech::voice_transcribe, speech::tts_status, speech::tts_plan, speech::tts_install, speech::tts_cancel, speech::tts_synth,
-            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel
+            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel,
+            studio::images_status, studio::images_plan, studio::images_install, studio::images_cancel, studio::images_generate, studio::images_list, studio::images_get, studio::images_delete, studio::images_save,
+            studio::vscode_status, studio::vscode_plan, studio::vscode_install, studio::vscode_cancel, studio::vscode_show, studio::vscode_bounds, studio::vscode_hide, studio::vscode_restart, studio::vscode_open_folder, studio::vscode_open_projects, studio::vscode_snippet, studio::vscode_connect_ai, studio::vscode_ask_ai, studio::vscode_code_complete
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -446,6 +452,7 @@ pub fn run() {
                 on_exit.stop();
                 mcp::stop_all();
                 voice::whisper().stop();
+                studio::stop_all();
             }
         });
 }
