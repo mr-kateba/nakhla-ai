@@ -143,7 +143,7 @@ export function renderChatList(items, query, cb) {
       fn(e.currentTarget);
     } }, svg(icon));
     const item = h('div', { class: `ci${cb.current === c.id ? ' on' : ''}${c.pinned ? ' pinned' : ''}`, role: 'button', tabindex: '0', 'data-id': c.id });
-    const label = h('div', { class: 'ci-t' }, h('span', { class: 'ci-title', dir: 'auto', text: c.title || t('chat.untitled') }),
+    const label = h('div', { class: 'ci-t' }, h('span', { class: 'ci-title', dir: 'auto', title: c.title || null, text: c.title || t('chat.untitled') }),
       c.snippet ? h('span', { class: 'ci-snip', dir: 'auto', text: c.snippet }) : null,
       c.folder && !folderFilter && !query ? h('span', { class: 'ci-folder', text: c.folder }) : null);
     let armed = false;

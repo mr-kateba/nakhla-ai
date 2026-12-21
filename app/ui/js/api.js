@@ -51,8 +51,11 @@ export const ICON = {
 };
 
 export function toast(msg, bad = false) {
+  const box = document.getElementById('toasts');
+  // The same notice again (several settings changed in a row) replaces the old one instead of stacking.
+  for (const old of [...box.children]) if (old.textContent === String(msg)) old.remove();
   const el = h('div', { class: bad ? 'toast bad' : 'toast', text: msg });
-  document.getElementById('toasts').append(el);
+  box.append(el);
   setTimeout(() => el.remove(), 5000);
 }
 
