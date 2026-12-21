@@ -1,7 +1,10 @@
 // Calls into the Rust side, events, and small DOM helpers.
 const T = window.__TAURI__;
 // The third argument (options: headers for raw-body commands such as voice_transcribe) must reach Tauri.
-export const invoke = (cmd, args, options) => T.core.invoke(cmd, args, options);
+// Off-screen test runs may answer some calls in the page (window.__nakhlaStub returns a promise, or
+// nothing to let the call through); the harness sets it, the app never does.
+export const invoke = (cmd, args, options) =>
+  (window.__nakhlaStub && window.__nakhlaStub(cmd, args, options)) || T.core.invoke(cmd, args, options);
 export const listen = (ev, fn) => T.event.listen(ev, (e) => fn(e.payload));
 export const win = () => T.window.getCurrentWindow();
 

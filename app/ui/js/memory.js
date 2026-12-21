@@ -6,6 +6,7 @@ import { t, errText } from './i18n.js';
 import { onChatShown, addSendFilter, systemPrompt } from './chat.js';
 import { addSettingsSection, setting } from './pages.js';
 import './chats-i18n.js';
+import './prefs-i18n.js';
 
 const MAX = 200;
 const newId = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -122,8 +123,13 @@ addSettingsSection((s) => {
       out.textContent = errText(e);
     }
   };
+  const auto = h('div', { class: 'seg', id: 'mem-auto' }, ...[[false, t('settings.off')], [true, t('settings.on')]].map(([v, label]) => h('button', { class: v === s.memory_auto ? 'on' : '', text: label, onclick: async (e) => {
+    await invoke('set_settings', { patch: { memory_auto: v } });
+    e.target.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === e.target));
+  } })));
   return [
     setting(t('mem.title'), t('mem.desc'), h('div', { class: 'mem-set' }, toggle, memoryEditor(s))),
+    setting(t('mem.autoLearn'), t('mem.autoLearn.note'), auto),
     setting(t('bk.title'), t('bk.desc'), h('div', { class: 'bk-btns' },
       h('button', { class: 'btn btn-g', id: 'bk-save', text: t('bk.save'), onclick: run('chats_backup', (r) => t('bk.saved', { n: r.count })) }),
       h('button', { class: 'btn btn-g', id: 'bk-restore', text: t('bk.restore'), onclick: run('chats_restore', (r) => t('bk.restored', { a: r.added, u: r.updated, s: r.skipped })) }), out)),

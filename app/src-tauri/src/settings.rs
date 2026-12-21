@@ -53,6 +53,12 @@ pub struct Settings {
     pub agent_folder: String,   // the only folder agent mode may read and write
     pub mcp_servers: Vec<Value>, // [{id, name, command, args: [], enabled}]
     pub tasks: Vec<Value>,      // [{id, title, prompt, time: "HH:MM", days: [0-6], enabled, lastRun}]
+    pub memory_auto: bool,      // learn lasting facts about the user from the chats
+    pub share_device_info: bool, // add a hardware summary to the instructions
+    pub quick_screen_key: String, // a picture of the screen for the quick assistant ("" = off)
+    pub brain_enabled: bool,    // "عقل جهازك": the user's folders read and kept up to date
+    pub brain_folders: Vec<String>,
+    pub auto_update_check: bool, // look for a new version when the app starts
 }
 
 /// Keys copied as given when they have the right JSON type (bounded lists and strings).
@@ -94,6 +100,12 @@ impl Default for Settings {
             agent_folder: String::new(),
             mcp_servers: vec![],
             tasks: vec![],
+            memory_auto: true,
+            share_device_info: false,
+            quick_screen_key: "Alt+Shift+Space".into(),
+            brain_enabled: false,
+            brain_folders: vec![],
+            auto_update_check: true,
         }
     }
 }
@@ -168,6 +180,14 @@ impl Settings {
         if let Some(v) = b("kb_in_chat") { self.kb_in_chat = v; }
         if let Some(v) = b("quick_enabled") { self.quick_enabled = v; }
         if let Some(v) = b("agent_mode") { self.agent_mode = v; }
+        if let Some(v) = b("memory_auto") { self.memory_auto = v; }
+        if let Some(v) = b("share_device_info") { self.share_device_info = v; }
+        if let Some(v) = b("brain_enabled") { self.brain_enabled = v; }
+        if let Some(v) = b("auto_update_check") { self.auto_update_check = v; }
+        if let Some(v) = o.get("quick_screen_key").and_then(|v| v.as_str()).filter(|v| v.is_empty() || shortcut_ok(v)) { self.quick_screen_key = v.into(); }
+        if let Some(v) = o.get("brain_folders").and_then(|v| v.as_array()).filter(|a| a.len() <= 20 && a.iter().all(|d| d.as_str().is_some_and(|d| !d.is_empty() && d.len() <= 400))) {
+            self.brain_folders = v.iter().filter_map(|d| d.as_str()).map(String::from).collect();
+        }
         if let Some(v) = str_in("speculative", &["off", "ngram"]) { self.speculative = v; }
         if let Some(v) = str_in("theme", &["dark", "light", "system"]) { self.theme = v; }
         if let Some(v) = str_in("voice_lang", &["ui", "auto", "ar", "en"]) { self.voice_lang = v; }
@@ -194,6 +214,18 @@ impl Settings {
             self.tasks = v.iter().filter(|t| t["id"].is_string() && t["title"].as_str().is_some_and(|s| s.chars().count() <= 80) && t["prompt"].as_str().is_some_and(|s| s.chars().count() <= 4000) && t["time"].as_str().is_some_and(time_ok) && t["days"].as_array().is_some_and(|d| d.iter().all(|x| x.as_u64().is_some_and(|x| x <= 6)))).take(30).cloned().collect();
         }
     }
+}
+
+/// "Ctrl+Shift+K", "Alt+Space", "F9": 1-3 modifiers + a letter, digit, Space or F1-F12 (the
+/// Electron app's accelerator rule; a bare F-key is allowed).
+pub fn shortcut_ok(v: &str) -> bool {
+    let parts: Vec<&str> = v.split('+').collect();
+    let (key, mods) = parts.split_last().unwrap_or((&"", &[]));
+    let key_ok = (key.len() == 1 && key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
+        || *key == "Space"
+        || key.strip_prefix('F').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=12).contains(&n) && !key[1..].starts_with('0'));
+    let mods_ok = mods.len() <= 3 && mods.iter().all(|m| ["Ctrl", "Alt", "Shift", "Super"].contains(m));
+    key_ok && mods_ok && (!mods.is_empty() || key.starts_with('F') && key.len() > 1)
 }
 
 #[cfg(test)]
@@ -224,6 +256,19 @@ mod tests {
         s.apply(&json!({"system_prompt": "mine"}));
         s.apply(&json!({"lang": "ar"}));
         assert_eq!(s.system_prompt, "mine");
+    }
+
+    #[test]
+    fn newer_keys_checked() {
+        let mut s = Settings::default();
+        assert!(s.memory_auto && s.auto_update_check && !s.share_device_info && !s.brain_enabled);
+        s.apply(&json!({"memory_auto": false, "share_device_info": true, "quick_screen_key": "Ctrl+Shift+S", "brain_folders": ["C:\\Users\\x\\Documents"], "auto_update_check": false}));
+        assert_eq!((s.memory_auto, s.share_device_info, s.quick_screen_key.as_str(), s.brain_folders.len(), s.auto_update_check), (false, true, "Ctrl+Shift+S", 1, false));
+        s.apply(&json!({"quick_screen_key": "Space", "brain_folders": [1, 2]}));
+        assert_eq!((s.quick_screen_key.as_str(), s.brain_folders.len()), ("Ctrl+Shift+S", 1));
+        s.apply(&json!({"quick_screen_key": ""}));
+        assert_eq!(s.quick_screen_key, "");
+        assert!(shortcut_ok("Alt+Shift+Space") && shortcut_ok("F9") && !shortcut_ok("Alt+F13") && !shortcut_ok("Hyper+K") && !shortcut_ok("A"));
     }
 
     #[test]

@@ -16,18 +16,25 @@ listen('kb-model-progress', (p) => {
   if (isPage()) showLibrary($('main'));
 });
 
-/// Reads every new or changed file of the library folders. Returns { done, failed }.
-export async function indexAll(onStep = () => {}) {
+/// Reads every new or changed file of the library folders. Returns { done, failed, stopped }.
+/// `stopWhen` (optional, async) is asked before each file: true stops the run (e.g. the user is back).
+export async function indexAll(onStep = () => {}, { stopWhen } = {}) {
   if (K.running) return null;
   K.running = true;
   let failed = 0;
+  let stopped = false;
+  const step = () => onStep({ done: K.done, total: K.total, file: K.file, running: K.running });
   try {
     const plan = await invoke('kb_plan');
     K.total = plan.length;
     K.done = 0;
     for (const f of plan) {
+      if (stopWhen && (await stopWhen())) {
+        stopped = true;
+        break;
+      }
       K.file = base(f.path);
-      onStep();
+      step();
       try {
         const buf = await invoke('kb_read', { path: f.path });
         const file = new File([new Uint8Array(buf)], base(f.path));
@@ -40,16 +47,17 @@ export async function indexAll(onStep = () => {}) {
         await invoke('kb_mark_error', { path: f.path, size: f.size, mtime: f.mtime, code: code || 'file-unreadable' });
       }
       K.done += 1;
-      onStep();
+      step();
     }
-    return { done: K.done, failed };
+    return { done: K.done, failed, stopped };
   } finally {
     K.running = false;
     K.file = '';
     await invoke('kb_release').catch(() => {});
-    onStep();
+    step();
   }
 }
+export const indexing = () => K.running;
 
 export async function showLibrary(main) {
   const st = await invoke('kb_status');

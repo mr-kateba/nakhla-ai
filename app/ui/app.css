@@ -11,8 +11,24 @@
   --r: 2px; --r-lg: 4px;
   --head: Readex, Plex, "Segoe UI", sans-serif;
   --ease: cubic-bezier(.16, 1, .3, 1);
+  --acc-tx: #F5C518; --chart-1: #F5C518; --scrim: rgba(11, 11, 12, .72); --shadow: rgba(0, 0, 0, .45);
   color-scheme: dark;
 }
+/* Light theme (Settings → look): same layout, paper surfaces, the yellow kept for fills; yellow
+   text would not read on white, so text accents use a deep ochre. */
+:root[data-theme=light] {
+  --bg: #F3F3F0; --bg2: #EDEDE9; --panel: #FFFFFF; --raised: #EAEAE5; --hover: #E1E1DB;
+  --line: #D9D9D2; --line2: #BDBDB5;
+  --tx: #0B0B0C; --mut: #4F4F4A; --faint: #6E6E68;
+  --acc: #F5C518; --acc-h: #E6B70F; --on-acc: #0B0B0C; --acc-tx: #7A5C00; --chart-1: #C99A00;
+  --ok: #11804F; --warn: #B86200; --bad: #C9372C;
+  --scrim: rgba(11, 11, 12, .38); --shadow: rgba(0, 0, 0, .16);
+  color-scheme: light;
+}
+:root[data-theme=light] .seg { background: var(--raised); border-color: var(--line2); }
+:root[data-theme=light] .btn-g { background: var(--panel); border-color: var(--line2); }
+:root[data-theme=light] .btn-g:not(:disabled):hover { background: var(--raised); }
+:root[data-theme=light] .seg button.on { background: var(--tx); color: var(--bg); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
@@ -273,7 +289,7 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 .att.img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .att-x { width: 22px; height: 22px; display: grid; place-items: center; color: var(--mut); border-radius: var(--r); flex: none; }
 .att-x:hover { color: var(--tx); background: var(--hover); }
-.att.img .att-x { position: absolute; top: 2px; inset-inline-end: 2px; background: rgba(11, 11, 12, .8); }
+.att.img .att-x { position: absolute; top: 2px; inset-inline-end: 2px; background: var(--scrim); }
 .att-x svg { width: 12px; height: 12px; }
 .msg-att { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .msg-att img { max-width: 220px; max-height: 160px; border: 1px solid var(--line); border-radius: var(--r-lg); }
@@ -294,8 +310,8 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .tool-step .ti { color: var(--faint); width: 10px; text-align: center; }
 .tool-step.failed, .tool-step.failed .ti { color: var(--bad); }
 .msg-act.undo { width: auto; padding: 0 10px; font-size: 12.5px; }
-.dlg-back { position: fixed; inset: 0; background: rgba(11, 11, 12, 0.72); display: grid; place-items: center; z-index: 50; }
-.dlg { width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 96px); overflow: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r-lg); padding: 22px 24px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); }
+.dlg-back { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 50; }
+.dlg { width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 96px); overflow: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r-lg); padding: 22px 24px; box-shadow: 0 12px 40px var(--shadow); }
 .dlg h2 { font-size: 16px; margin-bottom: 8px; }
 .dlg-t { color: var(--mut); margin-bottom: 10px; }
 .dlg-list { list-style: none; margin: 0 0 16px; max-height: 46vh; overflow: auto; padding: 0; border-top: 1px solid var(--line); font-size: 13px; }
@@ -365,4 +381,15 @@ button.src:hover { color: var(--tx); border-color: var(--line2); }
 .comp-tools .icon-btn.rec { color: var(--on-acc); background: var(--acc); }
 .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; animation: recblink 1.2s steps(2, start) infinite; }
 @keyframes recblink { to { visibility: hidden; } }
-.msg-act.on { color: var(--acc); }
+.msg-act.on { color: var(--acc-tx); }
+
+/* Learned facts under a reply, brain settings, device report button */
+.learned { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-inline-start: 2px solid var(--acc); border-radius: var(--r); background: var(--panel); font-size: 12.5px; color: var(--mut); }
+.learned .lt { color: var(--tx); font-weight: 600; white-space: nowrap; }
+.learned .grow { flex: 1; min-width: 0; }
+.learned-x { height: 26px; font-size: 12px; }
+.brain-desc { color: var(--mut); font-size: 13px; margin: 0 0 4px; max-width: 72ch; }
+.brain-folders { display: flex; flex-direction: column; gap: 6px; }
+.brain-folder { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 2px 4px 2px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); font-size: 12.5px; }
+.brain-folder .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-ph-acts { display: flex; gap: 8px; flex: none; }

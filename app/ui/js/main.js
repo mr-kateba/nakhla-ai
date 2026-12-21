@@ -11,6 +11,10 @@ import { showTools } from './tools.js';
 import './personas.js';
 import './memory.js';
 import './voice.js';
+import './learn.js';
+import './brain.js';
+import './prefs.js';
+import { applyTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 let page = 'chat';
@@ -51,6 +55,7 @@ function paintStatus(s) {
 async function relabel() {
   const s = await invoke('get_settings');
   setLang(s.lang);
+  applyTheme(s.theme);
   applyMode(s.mode);
   paintStatus(await invoke('engine_state'));
 }
@@ -58,6 +63,7 @@ async function relabel() {
 async function boot() {
   const s = await invoke('get_settings');
   setLang(s.lang);
+  applyTheme(s.theme);
   applyMode(s.mode);
   wireOnboarding();
   $('win-min').onclick = () => win().minimize();

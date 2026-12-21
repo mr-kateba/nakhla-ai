@@ -2,6 +2,8 @@
 import { invoke, listen, h, progress, toast } from './api.js';
 import { t, size, errText, setLang } from './i18n.js';
 import { deviceSettings } from './device.js';
+import { applyTheme } from './theme.js';
+import './prefs-i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const P = { dl: {}, eng: null };
@@ -142,7 +144,7 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
   const info = await invoke('app_info');
   const mig = await invoke('migrate_status');
   const page = h('div', { class: 'page settings' });
-  page.append(h('div', { class: 'ph' }, h('h1', { text: t('settings.title') }), h('p', { class: 'n', text: t('settings.version', { v: info.version }) })));
+  page.append(h('div', { class: 'ph' }, h('h1', { text: t('settings.title') }), h('p', { text: t('settings.version', { v: `\u2066${info.version}\u2069` }) })));
   const set = async (patch) => {
     await invoke('set_settings', { patch });
     showSettings(main, { reopenOnboarding, applyMode });
@@ -157,6 +159,10 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
       await set({ mode: v });
       applyMode(v);
     })),
+    h('div', { id: 'set-theme' }, setting(t('theme.title'), t('theme.note'), seg([['dark', t('theme.dark')], ['light', t('theme.light')], ['system', t('theme.system')]], s.theme, async (v) => {
+      applyTheme(v);
+      await set({ theme: v });
+    }))),
   );
   page.append(setting(t('settings.thinking'), t('settings.thinking.note'), seg([[false, t('settings.off')], [true, t('settings.on')]], s.thinking, (v) => set({ thinking: v }))));
   // Voice: the spoken language for the microphone, its model, and who reads replies aloud.
@@ -171,6 +177,21 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
     const kv = h('select', { onchange: (e) => set({ kv_cache: e.target.value }) }, ...['f16', 'q8_0', 'q4_0'].map((n) => h('option', { value: n, selected: n === s.kv_cache ? true : null, text: n })));
     const temp = h('select', { onchange: (e) => set({ temperature: e.target.value === '' ? null : Number(e.target.value) }) }, h('option', { value: '', text: t('settings.temp.auto') }), ...[0.2, 0.5, 0.7, 1.0, 1.3].map((n) => h('option', { value: n, selected: s.temperature != null && Math.abs(s.temperature - n) < 0.01 ? true : null, text: String(n) })));
     page.append(setting(t('settings.ctx'), null, ctx), setting(t('settings.kv'), null, kv), setting(t('settings.temp'), null, temp));
+    // Engine start options (llama.cpp): applied by restarting a running engine.
+    const engineSet = async (patch) => {
+      await invoke('set_settings', { patch });
+      const st = await invoke('engine_state');
+      if (st.phase === 'ready' && st.engine === 'llamacpp') {
+        toast(t('perf.restart'));
+        invoke('engine_start', {}).catch((e) => toast(errText(e), true));
+      } else toast(t('perf.later'));
+      showSettings(main, { reopenOnboarding, applyMode });
+    };
+    const idle = h('select', { id: 'set-idle', onchange: (e) => engineSet({ idle_unload_min: Number(e.target.value) }) }, ...[0, 5, 15, 30, 60].map((n) => h('option', { value: n, selected: n === s.idle_unload_min ? true : null, text: n === 0 ? t('perf.idle.never') : n === 5 ? t('perf.idle.after5') : t('perf.idle.after', { n }) })));
+    page.append(
+      h('div', { id: 'set-spec' }, setting(t('perf.spec'), t('perf.spec.note'), seg([['off', t('perf.spec.off')], ['ngram', t('perf.spec.ngram')]], s.speculative, (v) => engineSet({ speculative: v })))),
+      setting(t('perf.idle'), t('perf.idle.note'), idle),
+    );
   }
   page.append(setting(t('settings.tour'), null, h('button', { class: 'btn btn-g', text: t('settings.tour.open'), onclick: reopenOnboarding })));
   const sum = mig.summary || {};
@@ -193,6 +214,7 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
       upOut.textContent = errText(e);
     }
   } }), upOut)));
+  page.append(h('div', { id: 'set-autoup' }, setting(t('up.auto'), t('up.auto.note'), seg([[false, t('settings.off')], [true, t('settings.on')]], s.auto_update_check, (v) => set({ auto_update_check: v })))));
   for (const f of settingsSections) page.append(...[].concat(await f(s)));
   page.append(await deviceSettings());
   main.replaceChildren(page);

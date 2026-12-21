@@ -224,4 +224,17 @@ mod tests {
         assert!(l.args.contains(&"-ctk".to_string()) && !l.args.contains(&"-ngl".to_string()));
         assert_eq!(c.model, "Qwen3.5-0.8B-Q4_K_M");
     }
+    #[test]
+    fn speculative_and_idle_unload_reach_the_engine() {
+        let exe = Path::new("C:/e/llama-server.exe");
+        let m = Path::new("C:/m/x.gguf");
+        let (off, _) = launch(exe, m, &StartOptions { context_size: 4096, gpu_layers: -1, ..Default::default() });
+        assert!(!off.args.iter().any(|a| a == "--spec-default" || a == "--sleep-idle-seconds"));
+        let (on, _) = launch(exe, m, &StartOptions { context_size: 4096, gpu_layers: -1, speculative: "ngram".into(), idle_unload_min: 15, ..Default::default() });
+        assert!(on.args.contains(&"--spec-default".to_string()));
+        let i = on.args.iter().position(|a| a == "--sleep-idle-seconds").unwrap();
+        if std::env::var_os("NAKHLA_AI_IDLE_SECONDS").is_none() {
+            assert_eq!(on.args[i + 1], "900");
+        }
+    }
 }

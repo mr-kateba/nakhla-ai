@@ -1,5 +1,6 @@
 mod agent;
 mod api;
+mod brain;
 mod chat;
 mod chatmgmt;
 mod chats;
@@ -337,6 +338,24 @@ fn migrate_run(st: S) -> Result<Value, String> {
     Ok(r)
 }
 
+/// Windows' app colour setting ("light" | "dark"), for the "like Windows" look: the web view's
+/// prefers-color-scheme does not follow it.
+#[tauri::command]
+fn system_theme() -> &'static str {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+        let w = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (key, val) = (w(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), w("AppsUseLightTheme"));
+        let mut v: u32 = 0;
+        let mut len = 4u32;
+        if RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), val.as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(), (&mut v as *mut u32).cast(), &mut len) == 0 {
+            return if v == 0 { "dark" } else { "light" };
+        }
+    }
+    "dark"
+}
+
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://")) || url.contains(['"', ' ', '&', '|', '^']) {
@@ -397,7 +416,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info, get_settings, set_settings, hardware, engines_overview, engine_install, engine_start, engine_stop, engine_state, engine_crash_test,
             models_overview, model_download, model_cancel, model_delete, magnitude_pull, magnitude_cancel,
-            chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, update_check, update_install,
+            chats_list, chat_get, chat_save, chat_delete, chat_rename, chat_send, chat_stop, migrate_status, migrate_run, open_url, system_theme, update_check, update_install,
             features::kb_status, features::kb_add_folder, features::kb_remove_folder, features::kb_plan, features::kb_read, features::kb_add_text, features::kb_mark_error, features::kb_release, features::kb_search, features::kb_model_download, features::kb_model_cancel, features::pick_folder, features::web_search, features::web_open,
             agent::agent_places, agent::agent_read, agent::agent_plan, agent::agent_run, agent::agent_undo, agent::agent_bytes,
             mcp::mcp_ensure, mcp::mcp_tools, mcp::mcp_call, mcp::mcp_stop, tasks::tasks_run,
@@ -405,7 +424,8 @@ pub fn run() {
             device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key, device::api_set_port,
             quick::quick_status, quick::quick_set, quick::quick_context, quick::quick_hide, quick::quick_replace, quick::quick_to_chat, quick::quick_open_test,
             speech::voice_status, speech::voice_install, speech::voice_cancel, speech::voice_transcribe, speech::tts_status, speech::tts_plan, speech::tts_install, speech::tts_cancel, speech::tts_synth,
-            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel
+            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel,
+            brain::brain_status, brain::brain_enable, brain::brain_add_folder, brain::brain_remove_folder, brain::brain_refresh, brain::brain_unfinished, brain::idle_seconds_cmd, brain::brain_test_idle, device::device_report
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -428,6 +448,7 @@ pub fn run() {
                 let _ = w.show();
             }
             tasks::start_scheduler(st2.clone(), app.handle().clone());
+            brain::start(st2.clone(), app.handle().clone());
             // Hardware is read once in the background so the first screen opens at once.
             // The start-up choice is read now: by the time the hardware is read the first-run steps
             // (or the test harness) may have set a model, and that path starts the engine itself.
