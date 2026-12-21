@@ -53,7 +53,7 @@ module.exports = async ({ page, shot, check, ui, ev, wait, log }) => {
     await shot('real-ar-3-downloading');
     // Stop half-way and resume: the part file is kept and the rest comes with Range.
     const before = await ev(() => { const o = window.nakhla.onboarding(); return o.dl[o.model].done; });
-    await page.click('#ob-models .choice.sel .act .btn-ghost');
+    await page.click('#ob-models .choice.sel .act .prog button');
     await ui.waitFor(() => { const o = window.nakhla.onboarding(); return o.dl[o.model] && o.dl[o.model].state === 'paused'; }, null, 30000);
     check(true, `download paused at ${(before / 1e6).toFixed(0)} MB`);
     await shot('real-ar-3-paused');

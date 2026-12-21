@@ -331,7 +331,18 @@ function batches(units) {
   return out;
 }
 
-// Pieces sent in batches, each marked ⟦n⟧; a piece missing from the answer is translated alone.
+// A small model sometimes gives the text back in its own language: Arabic left in an answer for
+// another language, or no Arabic at all in an answer for Arabic.
+const arabicShare = (s) => { const l = s.match(/\p{L}/gu) || []; return l.length ? l.filter((c) => /[\u0600-\u06FF]/.test(c)).length / l.length : null; };
+export function untranslated(src, res, lang) {
+  if (!res || !res.trim()) return true;
+  const a = arabicShare(res);
+  if (a == null || arabicShare(src) == null) return false;
+  return lang === 'Arabic' ? isArabic(src) ? false : a < 0.2 : isArabic(src) && a > 0.5;
+}
+
+// Pieces sent in batches, each marked ⟦n⟧; a piece missing from the answer, or left untranslated,
+// is translated alone (twice at most).
 export async function translateUnits(units, lang, onProgress = () => {}, job = { stopped: false }) {
   const out = new Array(units.length).fill('');
   const system = `You are a professional translator. Translate every segment into ${lang}. Each segment starts with a marker such as ⟦3⟧. Write every marker exactly once, in the same order, each followed only by the translation of its segment. Keep numbers, names, links, code and line structure. Do not add notes or explanations.`;
@@ -345,19 +356,37 @@ export async function translateUnits(units, lang, onProgress = () => {}, job = {
     } catch (e) {
       if (job.stopped || /engine-not-ready/.test(String(e))) throw e;
     }
-    for (const m of answer.matchAll(/⟦(\d+)⟧([\s\S]*?)(?=⟦\d+⟧|$)/g)) {
+    // Small models sometimes close a marker wrongly (⟦2⟨, ⟦2]): it still splits. Only ⟦ opens one,
+    // so the document's own [2] stays text.
+    const MARK = '⟦\\s*(\\d+)\\s*(?:⟧|⟨|〛|\\]|\\))';
+    for (const m of answer.matchAll(new RegExp(`${MARK}([\\s\\S]*?)(?=${MARK.replace('(\\d+)', '\\d+')}|$)`, 'g'))) {
       const i = Number(m[1]) - 1;
-      if (group.includes(i)) out[i] = m[2].trim();
+      if (group.includes(i) && !out[i]) out[i] = m[2].trim();
+    }
+    // A small model can also shift the markers (one piece's translation under the next marker): if
+    // two different pieces got the same text, the whole batch goes piece by piece; a piece whose
+    // length is far from its own goes alone.
+    const seen = new Map();
+    for (const i of group) if (out[i]) seen.set(out[i], [...(seen.get(out[i]) || []), i]);
+    const shifted = group.filter((i) => out[i]).length < group.length
+      || group.some((i) => out[i] && seen.get(out[i]).some((j) => j !== i && units[j].trim() !== units[i].trim()));
+    for (const i of group) {
+      if (!out[i]) continue;
+      const r = out[i].length / Math.max(1, units[i].length);
+      if (shifted || (units[i].length >= 8 && (r > 3 || r < 0.25))) out[i] = '';
     }
     for (const i of group) {
-      if (out[i]) continue;
-      if (job.stopped) throw new Error('cancelled');
-      try {
-        out[i] = await invoke('llm_complete', { messages: [{ role: 'system', content: `You are a professional translator. Translate the user's text into ${lang}. Output only the translation.` }, { role: 'user', content: units[i] }], maxTokens: Math.min(4000, 300 + units[i].length * 2) });
-      } catch (e) {
-        if (job.stopped) throw e;
-        out[i] = units[i];
+      for (let k = 0; k < 2 && untranslated(units[i], out[i], lang); k++) {
+        if (job.stopped) throw new Error('cancelled');
+        try {
+          const ask = k === 0 ? units[i] : `Translate into ${lang}:\n\n${units[i]}`;
+          out[i] = await invoke('llm_complete', { messages: [{ role: 'system', content: `You are a professional translator. Translate the user's text into ${lang}. Output only the ${lang} translation, never the original text.` }, { role: 'user', content: ask }], maxTokens: Math.min(4000, 300 + units[i].length * 2) });
+        } catch (e) {
+          if (job.stopped) throw e;
+          break;
+        }
       }
+      if (!out[i] || !out[i].trim()) out[i] = units[i];
     }
     done += group.length;
     onProgress(done, units.length);

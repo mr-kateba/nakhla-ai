@@ -196,7 +196,7 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
     const xml = unzipEntry(fs.readFileSync(out), 'word/document.xml') || '';
     const text = xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     log('translated:', text);
-    check(/[A-Za-z]{3}/.test(text) && !/نخلة في المزرعة/.test(text), 'paragraphs are now English');
+    check(/[A-Za-z]{3}/.test(text) && !/[\u0600-\u06FF]/.test(text) && /report/i.test(text), 'paragraphs are now English (title too, no Arabic left)');
     check(/<w:tbl>/.test(xml), 'the table is kept');
   }
   await ui.call('engine_stop');

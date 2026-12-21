@@ -4,7 +4,7 @@
 // back. In the chat: search_my_files (by meaning) and find_files / read_file / open.
 import { invoke, listen, h, toast } from './api.js';
 import { t, errText } from './i18n.js';
-import { addToolProvider } from './chat.js';
+import { addToolProvider, addContextProvider } from './chat.js';
 import { addSettingsSection, setting } from './pages.js';
 import { indexAll, indexing } from './kb.js';
 import { AGENT_TOOLS, runAgentTool } from './agent.js';
@@ -131,6 +131,17 @@ addToolProvider(async (settings) => {
   const tools = [SEARCH, ...(settings.agent_mode ? [] : AGENT_TOOLS.filter((x) => READS.has(x.function.name)))];
   const system = `The user's files in these folders are indexed: ${settings.brain_folders.join(', ')}. When a question is probably answered by something in their own files (a contract, a bill, notes, a document), call search_my_files first; use find_files for names, types and dates. Say which file the answer came from, and offer to open it.`;
   return { tools, system, run: (name, args, msg, repaint) => (name === 'search_my_files' ? searchMyFiles(args, msg, repaint) : runAgentTool(name, args, msg, repaint)) };
+});
+
+// "ابحث في ملفاتي: …" asks for the user's files outright: the passages are looked up before the
+// reply, so a small model that would not call search_my_files still answers from them.
+const OWN_FILES = /ملف(?:ّ)?ات[يى]|مستندات[يى]|وثائق[يى]|\bmy (?:files|documents|docs)\b/i;
+addContextProvider(async (question, settings) => {
+  if (!settings.brain_enabled || !(settings.brain_folders || []).length || settings.kb_in_chat || !OWN_FILES.test(question || '')) return null;
+  const found = await invoke('kb_search', { question, limit: 5 });
+  if (!found.length) return null;
+  const blocks = found.map((p, i) => `[${i + 1}] ${p.file}\n${p.text}`).join('\n\n').slice(0, 12000);
+  return { system: `${t('kb.context')}\n\n${blocks}`, sources: found.map((p) => ({ title: p.name, url: '', file: p.file })) };
 });
 
 // For tests.
