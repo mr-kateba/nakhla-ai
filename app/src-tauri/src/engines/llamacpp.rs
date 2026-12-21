@@ -71,7 +71,7 @@ pub fn installed(dir: &Path) -> Option<PathBuf> {
         return Some(PathBuf::from(dev)); // development: a local build
     }
     let cur: Value = crate::util::read_json(&dir.join("current.json"));
-    let d = PathBuf::from(cur["dir"].as_str()?);
+    let d = crate::util::rebase(dir, Path::new(cur["dir"].as_str()?));
     let exe = d.join(EXE);
     exe.exists().then_some(exe)
 }

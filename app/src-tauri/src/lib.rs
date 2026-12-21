@@ -429,10 +429,12 @@ pub fn run() {
             }
             tasks::start_scheduler(st2.clone(), app.handle().clone());
             // Hardware is read once in the background so the first screen opens at once.
+            // The start-up choice is read now: by the time the hardware is read the first-run steps
+            // (or the test harness) may have set a model, and that path starts the engine itself.
             let st3 = st2.clone();
+            let s = st3.settings();
             std::thread::spawn(move || {
                 st3.hw();
-                let s = st3.settings();
                 if s.onboarded && !s.model.is_empty() && std::env::var_os("NAKHLA_AI_NO_AUTOSTART").is_none() {
                     let _ = st3.start_engine(s.engine.clone(), s.model.clone());
                 }

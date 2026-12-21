@@ -25,7 +25,7 @@ pub fn pick(release: &Value, nvidia: bool) -> Option<(String, String, u64, Optio
 
 pub fn installed(dir: &Path) -> Option<PathBuf> {
     let cur: Value = crate::util::read_json(&dir.join("current.json"));
-    let exe = PathBuf::from(cur["exe"].as_str()?);
+    let exe = crate::util::rebase(dir, Path::new(cur["exe"].as_str()?));
     exe.exists().then_some(exe)
 }
 

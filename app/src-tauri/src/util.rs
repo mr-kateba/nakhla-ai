@@ -172,9 +172,31 @@ pub fn free_bytes(dir: &Path) -> u64 {
     0
 }
 
+/// A path saved inside `dir` (e.g. an engine folder in current.json), found again under `dir` when the
+/// data folder was moved or copied: the saved absolute path would point at the old place.
+pub fn rebase(dir: &Path, saved: &Path) -> PathBuf {
+    let comps: Vec<_> = saved.components().collect();
+    if let Some(i) = dir.file_name().and_then(|n| comps.iter().rposition(|c| c.as_os_str() == n)) {
+        let local = comps[i + 1..].iter().fold(dir.to_path_buf(), |p, c| p.join(c));
+        if local.exists() {
+            return local;
+        }
+    }
+    saved.to_path_buf()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rebase_finds_the_copied_folder() {
+        let d = std::env::temp_dir().join(format!("nakhla-ai-rebase-{}", now_ms())).join("llamacpp");
+        std::fs::create_dir_all(d.join("b1-cuda")).unwrap();
+        let old = Path::new("Z:/old/data/engines/llamacpp/b1-cuda");
+        assert_eq!(rebase(&d, old), d.join("b1-cuda"));
+        assert_eq!(rebase(&d, Path::new("Z:/old/llamacpp/b2-cpu")), PathBuf::from("Z:/old/llamacpp/b2-cpu"));
+        let _ = std::fs::remove_dir_all(d.parent().unwrap());
+    }
     #[test]
     fn json_roundtrip_is_atomic() {
         let d = std::env::temp_dir().join(format!("nakhla-ai-util-{}", now_ms()));
