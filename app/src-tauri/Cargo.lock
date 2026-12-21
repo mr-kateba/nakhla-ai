@@ -1888,6 +1888,8 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
  "ureq",
+ "webview2-com",
+ "windows",
  "windows-sys 0.59.0",
  "zip 2.6.1",
 ]
