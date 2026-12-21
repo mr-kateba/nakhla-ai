@@ -72,7 +72,7 @@ export async function showLibrary(main) {
   } })));
   const folders = st.folders || [];
   if (!folders.length) page.append(h('p', { class: 'empty', text: t('kb.noFolders') }));
-  page.append(h('div', { class: 'rows' }, folders.map((f) => h('div', { class: 'mrow' }, h('div', {}, h('div', { class: 'nm ltr', text: f })), h('div', { class: 'acts' }, h('button', { class: 'btn-ghost', text: t('chat.remove'), onclick: async () => {
+  page.append(h('div', { class: 'rows' }, folders.map((f) => h('div', { class: 'mrow' }, h('div', {}, h('div', { class: 'nm' }, h('span', { class: 'ltr', text: f }))), h('div', { class: 'acts' }, h('button', { class: 'btn-ghost', text: t('chat.remove'), onclick: async () => {
     await invoke('kb_remove_folder', { path: f });
     repaint();
   } }))))));

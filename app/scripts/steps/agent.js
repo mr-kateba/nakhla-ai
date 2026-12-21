@@ -144,6 +144,16 @@ const step = async ({ page, shot, check, ui, ev, log, data, root }) => {
   await ui.call('engine_start', {});
   await until(ui, (x) => x.phase === 'ready', 600);
   await ev(() => window.nakhla.go('chat'));
+  // Record what the page asks the engine for (tools offered each round).
+  await ev(() => {
+    const core = window.__TAURI__.core;
+    window.__sends = [];
+    if (!core.__rec) {
+      const inv = core.invoke.bind(core);
+      core.invoke = (c, a) => { if (c === 'chat_send') window.__sends.push({ tools: (a.tools || []).length, system: (a.system || '').length, msgs: a.messages.length }); return inv(c, a); };
+      core.__rec = true;
+    }
+  });
   await page.fill('#composer', `رتّب الملفات في المجلد ${work} حسب النوع.`);
   await page.click('#send');
   let asked = false;
@@ -161,6 +171,9 @@ const step = async ({ page, shot, check, ui, ev, log, data, root }) => {
   }
   const last = await ev(() => { const c = window.nakhla.chat().chat; return c.messages[c.messages.length - 1]; });
   log('steps:', JSON.stringify((last.steps || []).map((x) => x.label)), 'reply:', String(last.content).slice(0, 300).replace(/\n/g, ' / '));
+  const sends = await ev(() => window.__sends);
+  log('requests:', JSON.stringify(sends));
+  check(sends.length >= 1 && sends[0].tools > 0, `the file tools are offered to the model (${sends[0] && sends[0].tools})`);
   check(!last.error, `chat with tools has no error ${last.error || ''}`);
   check((last.steps || []).length >= 1, `the model used the file tools (${(last.steps || []).length} steps, dialog ${asked ? 'shown' : 'not shown'})`);
   await shot('agent-ar-chat');
