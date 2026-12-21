@@ -348,8 +348,10 @@ fn find_files(g: &Guard, a: &Value) -> Result<Value, String> {
     let after = parse_day(s(a, "modified_after"));
     let before = parse_day(s(a, "modified_before"));
     let mut hits: Vec<(PathBuf, std::fs::Metadata)> = vec![];
-    for r in &roots {
-        for p in walk(r, 8, MAX_WALK, true) {
+    // "عقل جهازك" keeps a list of the names in its folders: no walk of the disk then.
+    let pool = crate::brain::names_under(&roots).map(|v| vec![v]).unwrap_or_else(|| roots.iter().map(|r| walk(r, 8, MAX_WALK, true)).collect());
+    for list in pool {
+        for p in list {
             let name = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
             let full = p.to_string_lossy().to_lowercase();
             if !words.iter().all(|w| name.contains(w) || full.contains(w)) || (!ext.is_empty() && !name.ends_with(&format!(".{ext}"))) || (!typ.is_empty() && type_of(&name) != typ) {

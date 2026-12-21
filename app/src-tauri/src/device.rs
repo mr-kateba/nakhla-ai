@@ -618,6 +618,94 @@ pub fn api_set_port(st: S, srv: A, port: u16) -> Value {
     api_view(&st, &srv, err)
 }
 
+// ---------- device report ----------
+
+/// Windows name and build from the registry ("Windows 11 Pro", "24H2", 26100).
+fn os_info() -> Value {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+        let w = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let key = w(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+        let get = |name: &str| {
+            let mut buf = [0u16; 256];
+            let mut len = (buf.len() * 2) as u32;
+            (RegGetValueW(HKEY_LOCAL_MACHINE, key.as_ptr(), w(name).as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut len) == 0)
+                .then(|| String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1).min(buf.len())]).trim().to_string())
+        };
+        let build: Option<u32> = get("CurrentBuild").and_then(|b| b.parse().ok());
+        // Windows 11 still says "Windows 10" in ProductName; the build tells them apart.
+        let name = get("ProductName").map(|n| if build.is_some_and(|b| b >= 22000) { n.replacen("Windows 10", "Windows 11", 1) } else { n });
+        return json!({"name": name, "version": get("DisplayVersion"), "build": build, "arch": std::env::consts::ARCH});
+    }
+    #[cfg(not(windows))]
+    json!({"arch": std::env::consts::ARCH})
+}
+
+/// "تصدير تقرير الجهاز": specifications and the latest reading as JSON. Nothing identifying: no
+/// computer or user name and no paths (only the drive letter of the models folder).
+pub fn build_report(version: &str, hw: &crate::hardware::Hardware, engine: Value, last: Option<&Value>, bench: Option<&Value>, thresholds: Value, os: Value) -> Value {
+    let reading = last.map(|l| {
+        let mut r = l.clone();
+        if let Some(st) = r.get_mut("storage").and_then(|s| s.as_object_mut()) {
+            let drive = st.remove("modelsDir").and_then(|d| d.as_str().and_then(|d| d.get(..2)).filter(|d| d.ends_with(':')).map(String::from));
+            st.insert("drive".into(), json!(drive));
+        }
+        r["at"] = json!(r["t"]);
+        r.as_object_mut().map(|o| o.remove("t"));
+        r
+    });
+    json!({
+        "generatedAt": crate::util::now_ms(),
+        "app": {"name": "Nakhla AI", "version": version},
+        "engine": engine,
+        "specs": {
+            "os": os,
+            "cpu": {"name": hw.cpu, "threads": hw.cpu_threads},
+            "memory": {"totalMB": hw.ram_mb},
+            "gpu": hw.gpu.as_ref().map(|g| json!({"name": g.name, "vramMB": g.vram_mb, "driver": g.driver, "cuda": format!("{}.{}", g.cuda_major, g.cuda_minor)})),
+        },
+        "thresholds": thresholds,
+        "latestReading": reading,
+        "lastBenchmark": bench,
+        "notAvailable": {
+            "cpuTemperature": "Windows has no standard interface for CPU temperature without a hardware sensor driver; read from LibreHardwareMonitor when it runs with its web server on.",
+            "cpuPower": "Windows has no standard interface for CPU power without a hardware sensor driver; read from LibreHardwareMonitor when it runs with its web server on.",
+            "totalSystemPower": "Not measurable without external hardware; only GPU board power is reported.",
+        },
+    })
+}
+
+/// Saves the report to a file the user picks (a path in test runs). Null = cancelled.
+#[tauri::command]
+pub async fn device_report(app: AppHandle, st: S<'_>, m: M<'_>, path: Option<String>) -> Result<Option<Value>, String> {
+    let file = match crate::chatmgmt::test_path(path)? {
+        Some(p) => p,
+        None => match crate::chatmgmt::pick_file(&app, true, format!("nakhla-device-report-{}.json", crate::chatmgmt::today())).await {
+            Some(p) => p,
+            None => return Ok(None),
+        },
+    };
+    let (st, m) = (st.inner().clone(), m.inner().clone());
+    let version = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let hw = st.hw();
+        // A fresh reading when the device page is not open.
+        let fresh = m.inner.lock().unwrap().last.clone().filter(|l| crate::util::now_ms().saturating_sub(l["t"].as_u64().unwrap_or(0)) < 15_000);
+        let last = fresh.unwrap_or_else(|| m.tick(&st));
+        let es = st.engines.state();
+        let conn = st.engines.connection();
+        let engine = json!({"engine": es.engine, "phase": es.phase, "model": conn.as_ref().map(|c| c.model.clone()).or((!es.model_id.is_empty()).then(|| es.model_id.clone())), "vision": conn.map(|c| c.vision)});
+        let bench: Vec<Value> = crate::util::read_json(&st.dir.join("benchmarks.json"));
+        let th = thresholds(&m.limits(hw.gpu.is_some()));
+        let report = build_report(&version, &hw, engine, Some(&last), bench.last(), th, os_info());
+        std::fs::write(&file, serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        Ok(Some(json!({"saved": true, "file": file})))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -702,5 +790,18 @@ mod tests {
         let mut set = crate::settings::Settings::default();
         set.apply(&json!({"api_key": k}));
         assert_eq!(set.api_key, k, "settings keep the Electron key format");
+    }
+
+    #[test]
+    fn report_has_no_paths_or_names() {
+        let hw = crate::hardware::Hardware { cpu: "Test CPU".into(), cpu_threads: 8, ram_mb: 16000, ..Default::default() };
+        let last = json!({"t": 5, "storage": {"freeBytes": 1, "modelsDir": "D:\\Users\\salem\\models"}, "ram": {"totalBytes": 1}});
+        let r = build_report("2.0.0", &hw, json!({"engine": "llamacpp"}), Some(&last), None, json!({}), json!({"arch": "x86_64"}));
+        let text = r.to_string();
+        assert!(!text.contains("salem") && !text.contains("Users"), "{text}");
+        assert_eq!(r["latestReading"]["storage"]["drive"], "D:");
+        assert_eq!(r["latestReading"]["at"], 5);
+        assert_eq!(r["specs"]["cpu"]["threads"], 8);
+        assert!(r["notAvailable"]["cpuTemperature"].is_string());
     }
 }

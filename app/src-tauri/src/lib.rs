@@ -1,5 +1,6 @@
 mod agent;
 mod api;
+mod brain;
 mod chat;
 mod chatmgmt;
 mod chats;
@@ -405,7 +406,8 @@ pub fn run() {
             device::device_info, device::device_start, device::device_stop, device::device_sample, device::device_summary, device::device_benchmark, device::device_benchmarks, device::api_status, device::api_set_enabled, device::api_new_key, device::api_set_port,
             quick::quick_status, quick::quick_set, quick::quick_context, quick::quick_hide, quick::quick_replace, quick::quick_to_chat, quick::quick_open_test,
             speech::voice_status, speech::voice_install, speech::voice_cancel, speech::voice_transcribe, speech::tts_status, speech::tts_plan, speech::tts_install, speech::tts_cancel, speech::tts_synth,
-            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel
+            speech::translate_parse_docx, speech::translate_parse_pdf, speech::translate_build, speech::translate_reveal, speech::llm_complete, speech::llm_cancel,
+            brain::brain_status, brain::brain_enable, brain::brain_add_folder, brain::brain_remove_folder, brain::brain_refresh, brain::brain_unfinished, brain::idle_seconds_cmd, brain::brain_test_idle, device::device_report
         ])
         .setup(move |app| {
             if updater_configured(app.handle()) {
@@ -428,6 +430,7 @@ pub fn run() {
                 let _ = w.show();
             }
             tasks::start_scheduler(st2.clone(), app.handle().clone());
+            brain::start(st2.clone(), app.handle().clone());
             // Hardware is read once in the background so the first screen opens at once.
             let st3 = st2.clone();
             std::thread::spawn(move || {

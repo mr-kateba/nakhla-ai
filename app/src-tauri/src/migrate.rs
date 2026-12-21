@@ -31,7 +31,8 @@ pub fn map_settings(old: &Value, s: &mut Settings, from: &Path) {
     }
     for (a, b) in [("contextSize", "context_size"), ("gpuLayers", "gpu_layers"), ("kvCache", "kv_cache"), ("temperature", "temperature"), ("memory", "memory"),
         ("memoryEnabled", "memory_enabled"), ("webSearch", "web_search"), ("kbInChat", "kb_in_chat"), ("idleUnloadMin", "idle_unload_min"), ("theme", "theme"),
-        ("voiceLang", "voice_lang"), ("voiceModel", "voice_model"), ("quickEnabled", "quick_enabled"), ("agentMode", "agent_mode"), ("mcpServers", "mcp_servers"), ("tasks", "tasks")] {
+        ("voiceLang", "voice_lang"), ("voiceModel", "voice_model"), ("quickEnabled", "quick_enabled"), ("agentMode", "agent_mode"), ("mcpServers", "mcp_servers"), ("tasks", "tasks"),
+        ("memoryAuto", "memory_auto"), ("shareDeviceInfo", "share_device_info"), ("quickScreenKey", "quick_screen_key"), ("brainFolders", "brain_folders"), ("autoUpdateCheck", "auto_update_check")] {
         if !old[a].is_null() || a == "temperature" {
             patch[b] = old[a].clone();
         }
