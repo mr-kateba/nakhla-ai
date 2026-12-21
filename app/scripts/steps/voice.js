@@ -129,6 +129,7 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   // ---- screens that need no model: translate choice (ar/en) and settings ----
   await ev(() => window.nakhla.go('chat'));
   await page.click('#chat-list .ci');
+  await wait(800); // the chat repaints its composer; a file chosen before that lands in the old one
   await page.setInputFiles('#tr-input', docx);
   await page.waitForSelector('#tr-lang', { timeout: 30000 });
   check((await S(() => document.getElementById('tr-lang').value)) === 'en', 'Arabic file: English is the suggested target');
@@ -138,6 +139,7 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   await ev(() => window.nakhla.relabel());
   await ev(() => window.nakhla.go('chat'));
   await page.click('#chat-list .ci');
+  await wait(800); // the chat repaints its composer; a file chosen before that lands in the old one
   await page.setInputFiles('#tr-input', docx);
   await page.waitForSelector('#tr-lang', { timeout: 30000 });
   await shot('voice-en-translate-choose');
@@ -209,6 +211,14 @@ module.exports.before = async (ctx) => {
     process.env.__VOICE_FAKE_MIC = '1';
   }
   ctx.env.NAKHLA_AI_NO_AUTOSTART = '1';
+  // Studio and Images point the old-app folder at an empty test folder; when they run in the same
+  // session the Electron app's whisper folder is linked in there so it is still found (read only).
+  const oldVoice = ['Nakhla AI', 'Blazma AI'].map((n) => path.join(process.env.APPDATA || '', n, 'voice')).find((p) => fs.existsSync(p));
+  const link = path.join(ctx.data, 'old-empty', 'voice');
+  if (oldVoice && !fs.existsSync(link)) {
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(oldVoice, link, 'junction');
+  }
   const eng = path.join(ctx.data, 'engines', 'llamacpp');
   if (!fs.existsSync(eng) && fs.existsSync(path.join(REAL, 'engines', 'llamacpp'))) fs.cpSync(path.join(REAL, 'engines', 'llamacpp'), eng, { recursive: true });
 };

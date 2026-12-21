@@ -180,7 +180,8 @@ module.exports = async ({ page, shot, check, ui, ev, wait, data }) => {
   await page.waitForSelector('#brain-folders');
   await scrollTo('#brain-sec');
   await wait(400);
-  check(await ev(() => /يعرف 4 ملفاً/.test(document.getElementById('brain-status').textContent) || /موديل القراءة/.test(document.getElementById('brain-status').textContent)), 'status line in Settings');
+  // With the reading model present (a voice step before set the real models folder) it is still reading.
+  check(await ev(() => /يعرف 4 ملفاً|يقرأ… \d+ من 4|موديل القراءة/.test(document.getElementById('brain-status').textContent)), 'status line in Settings');
   await shot('ar-settings-brain');
   await set({ lang: 'en' });
   await ev(() => window.nakhla.relabel());
