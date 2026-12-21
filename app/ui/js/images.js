@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const ICON_BRUSH = '<path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-2.1.9H6v-3.4a3 3 0 0 1 .9-2.1z"/><path d="M12 6l6 6M4 21h4"/>';
 const hasArabic = (s) => /[\u0600-\u06FF]/.test(s);
 
+const took = (sec) => (sec < 60 ? t('img.sec', { n: Math.max(1, sec) }) : clock(sec));
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 function progress(done, total) {
@@ -19,7 +20,7 @@ function progress(done, total) {
 
 // ---- not installed ----
 async function setupCard() {
-  const text = h('p', { class: 'ds' }, t('img.setup.text', { n: '' }));
+  const text = h('p', { class: 'ds' }, t('img.setup.text', { n: '…' }));
   const card = h('div', { class: 'img-setup' }, h('h2', { text: t('img.setup.title') }), text);
   const prog = h('div', { class: 'img-prog', id: 'img-prog', hidden: true });
   const btn = h('button', { class: 'btn btn-p', id: 'img-install', text: t('img.install') });
@@ -60,7 +61,8 @@ function paintWork() {
   const sec = Math.floor((Date.now() - I.started) / 1000);
   box.replaceChildren(
     progress(0, 0),
-    h('div', { class: 'pl' }, h('span', { text: I.phase === 'translate' ? t('img.translating') : t('img.drawing') }), h('span', { class: 'n', id: 'img-elapsed', text: t('img.elapsed', { t: clock(sec) }) }), h('button', { class: 'btn btn-g btn-sm', id: 'img-cancel', text: t('img.cancel'), onclick: () => invoke('images_cancel') })),
+    h('div', { class: 'pl' }, h('span', { class: 'st', text: I.phase === 'translate' ? t('img.translating') : t('img.drawing') }), h('span', { class: 'n', id: 'img-elapsed', text: t('img.elapsed', { t: clock(sec) }) }), h('button', { class: 'btn btn-g btn-sm', id: 'img-cancel', text: t('img.cancel'), onclick: () => invoke('images_cancel') })),
+    I.phase === 'translate' ? null : h('div', { class: 'hint', text: t('img.drawingHint') }),
   );
 }
 
@@ -100,7 +102,7 @@ export async function draw(text) {
     paintWork();
     const r = await invoke('images_generate', { prompt, size: I.size });
     I.last = r.id;
-    toast(t('img.done', { t: clock(Math.floor((Date.now() - I.started) / 1000)) }));
+    toast(t('img.done', { t: took(Math.floor((Date.now() - I.started) / 1000)) }));
   } catch (e) {
     if (/image-cancelled/.test(String(e))) toast(t('img.cancelled'));
     else toast(errText(e), true);
@@ -115,7 +117,9 @@ export async function draw(text) {
 
 function setControls() {
   const b = $('img-draw');
-  if (b) b.disabled = I.busy;
+  if (!b) return;
+  b.disabled = I.busy;
+  b.querySelector('span').textContent = I.busy ? t('img.busy') : t('img.draw');
 }
 
 // ---- gallery ----
@@ -165,7 +169,7 @@ async function paintGallery() {
       }
     } });
     return h('figure', { class: `img-card${m.id === I.last ? ' new' : ''}`, 'data-id': m.id }, img,
-      h('figcaption', {}, h('bdi', { class: 'pr', text: m.prompt || '' }), h('div', { class: 'mt' }, h('span', { class: 'n', text: m.size || '' }), m.seconds ? h('span', { class: 'n', text: clock(m.seconds) }) : null)),
+      h('figcaption', {}, h('bdi', { class: 'pr', text: m.prompt || '' }), h('div', { class: 'mt' }, h('span', { class: 'n', text: (m.size || '').replace('x', '×') }), m.seconds != null ? h('span', { text: t('img.took', { t: took(m.seconds) }) }) : null)),
       h('div', { class: 'acts' }, save, again, del));
   }));
 }
@@ -220,4 +224,9 @@ onChatShown((tools) => {
 });
 
 // Test hooks (scripts/steps/images.js).
-window.nakhlaImages = { draw, state: () => ({ busy: I.busy, phase: I.phase, last: I.last, size: I.size }) };
+window.nakhlaImages = { draw, state: () => ({ busy: I.busy, phase: I.phase, last: I.last, size: I.size }),
+  // The install card as a first-time user sees it (the test app has a stand-in drawing server).
+  setupPreview: async () => {
+    const page = h('div', { class: 'page images' }, h('div', { class: 'ph' }, h('h1', { text: t('img.title') }), h('p', { text: t('img.sub') })), await setupCard());
+    $('main').replaceChildren(page);
+  } };

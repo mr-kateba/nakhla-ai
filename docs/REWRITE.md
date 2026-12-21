@@ -62,8 +62,8 @@ current-user, like Nakhla Motion), so the two never mix.
 | web.js (search + SSRF guard) | — | phase 2 |
 | agent.js, tasks.js, mcp.js | agent.rs (plan → confirm → run → journal undo; protected places; optional single folder), mcp.rs (stdio JSON-RPC), tasks.rs (30 s scheduler → chat in المهام); tool rounds in ui/js/chat.js, Tools page ui/js/tools.js | done |
 | brain.js | — | phase 3 |
-| coder.js, vscode.js, untar.js | — | phase 3 (VSCodium server + Continue) |
-| images.js (sd-server) | — | phase 3 |
+| coder.js, vscode.js, untar.js | vscode.rs (VSCodium reh-web install from GitHub + sha256, tar.gz unpack, server on 127.0.0.1 with token file, Machine settings in ink/yellow, Continue config + autocomplete block), coder.rs (second llama-server, Qwen2.5 Coder 1.5B), studio.rs (editor in a second webview over the page; vscode-cdn.net webview host served from disk via WebView2 WebResourceRequested), ui/js/studio.js | done; the Electron app's installed copy and coder model are reused read only |
+| images.js (sd-server) | images.rs (stable-diffusion.cpp Vulkan/CPU build + Z-Image Turbo, chat engine paused while drawing, gallery in `images/gallery`), ui/js/images.js (Images page + chat composer button) | done; the Electron app's program/models are reused read only |
 | voice.js (whisper), tts.js (piper) | — | phase 3 |
 | quick.js (global shortcut window) | quick.rs (RegisterHotKey thread, clipboard save/restore, SendInput), ui/quick.html | done (text); screen-picture shortcut: not yet |
 | translate.js, preview.js | — | phase 2/3 |

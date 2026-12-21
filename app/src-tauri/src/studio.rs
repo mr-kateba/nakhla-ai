@@ -148,19 +148,42 @@ fn dark(st: &App) -> bool {
 
 /// The folder shown in the page's bar: open in the editor, waiting to open, or the projects folder.
 fn current_folder(app: &AppHandle) -> String {
-    let open = app.get_webview(LABEL).and_then(|w| w.url().ok()).and_then(|u| vscode::folder_of(u.as_str()));
-    open.or_else(|| PENDING_FOLDER.lock().unwrap().as_ref().map(|p| p.to_string_lossy().to_string())).unwrap_or_else(|| vscode::projects_dir().to_string_lossy().to_string())
+    let pending = PENDING_FOLDER.lock().unwrap().as_ref().map(|p| p.to_string_lossy().to_string());
+    pending.or_else(|| app.get_webview(LABEL).and_then(|w| w.url().ok()).and_then(|u| vscode::folder_of(u.as_str()))).unwrap_or_else(|| vscode::projects_dir().to_string_lossy().to_string())
 }
 
+/// Async: reading the view's state waits on the main thread.
 #[tauri::command]
-pub fn vscode_status(app: AppHandle, st: S) -> Value {
+pub async fn vscode_status(app: AppHandle, st: S<'_>) -> Result<Value, String> {
     let mut v = vscode::status(&st.dir);
     let s = st.settings();
     v["codeComplete"] = json!(coder::enabled(&st.dir));
     v["aiReady"] = json!(v["ai"].as_bool().unwrap_or(false) && s.api_enabled && !s.api_key.is_empty());
     v["folder"] = json!(current_folder(&app));
     v["shown"] = json!(app.get_webview(LABEL).is_some() && WANT_VISIBLE.load(Ordering::Relaxed));
-    v
+    v["visible"] = json!(view_visible(&app));
+    Ok(v)
+}
+
+/// What WebView2 itself says about the editor's view (None without one).
+fn view_visible(app: &AppHandle) -> Option<bool> {
+    let w = app.get_webview(LABEL)?;
+    #[cfg(windows)]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        w.with_webview(move |pw| unsafe {
+            let mut v = windows::core::BOOL(0);
+            let _ = pw.controller().IsVisible(&mut v);
+            let _ = tx.send(v.as_bool());
+        })
+        .ok()?;
+        rx.recv_timeout(std::time::Duration::from_secs(3)).ok()
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = w;
+        None
+    }
 }
 
 #[tauri::command]
