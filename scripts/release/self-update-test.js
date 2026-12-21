@@ -25,13 +25,17 @@ const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
   // The build server's user is elevated, where WebView2 may ignore debugging arguments from the
   // environment; then the app is started with a normal user's rights, as people run it.
   const env = { NAKHLA_AI_UPDATE_URL: url, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9351', WEBVIEW2_USER_DATA_FOLDER: path.join(process.env.RUNNER_TEMP, 'wv') };
+  let why = '';
   const connect = async (secs) => {
     for (let k = 0; k < secs; k++) {
       await wait(1000);
-      const b = await chromium.connectOverCDP('http://127.0.0.1:9351').catch(() => null);
+      const b = await chromium.connectOverCDP('http://127.0.0.1:9351').catch((e) => { why = e.message.split('\n').slice(0, 6).join(' | '); return null; });
       if (b) return b;
     }
-    console.log(ps("Get-CimInstance Win32_Process | ? { $_.Name -match 'nakhla|webview' } | % { $_.Name + ' ' + $_.ProcessId + ' ' + $_.CommandLine } | Out-String -Width 400"));
+    console.log('cdp:', why);
+    console.log('http:', await fetch('http://127.0.0.1:9351/json/version').then((r) => r.text(), (e) => String(e.cause || e)));
+    console.log('listening:', ps("Get-NetTCPConnection -State Listen | ? LocalPort -gt 9000 | % { \"$($_.LocalAddress):$($_.LocalPort) $((Get-Process -Id $_.OwningProcess).Name)\" }"));
+    console.log('args:', ps("(Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | ? { $_.CommandLine -notmatch '--type=' }).CommandLine").match(/--[a-z-]*(debug|port)[^ ]*/g));
     return null;
   };
   spawn(exe, [], { detached: true, stdio: 'ignore', env: { ...process.env, ...env } }).unref();
