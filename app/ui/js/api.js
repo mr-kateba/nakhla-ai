@@ -1,6 +1,7 @@
 // Calls into the Rust side, events, and small DOM helpers.
 const T = window.__TAURI__;
-export const invoke = (cmd, args) => T.core.invoke(cmd, args);
+// The third argument (options: headers for raw-body commands such as voice_transcribe) must reach Tauri.
+export const invoke = (cmd, args, options) => T.core.invoke(cmd, args, options);
 export const listen = (ev, fn) => T.event.listen(ev, (e) => fn(e.payload));
 export const win = () => T.window.getCurrentWindow();
 
