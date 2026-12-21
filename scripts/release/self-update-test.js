@@ -53,7 +53,7 @@ const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
   const page = browser.contexts()[0].pages()[0];
   await page.waitForFunction(() => window.nakhla && window.nakhla.ready, null, { timeout: 60000 });
   await page.evaluate(() => window.nakhla.skipSetup());
-  await page.evaluate(() => window.nakhla.invoke('chat_save', { chat: { id: 'keep-1', title: 'keep', messages: [{ role: 'user', content: 'x' }] } }));
+  await page.evaluate(() => window.nakhla.invoke('chat_save', { chat: { id: 'aaaaaaaa-0001', title: 'keep', messages: [{ role: 'user', content: 'x' }] } }));
   await page.waitForSelector('#upd .btn-p', { timeout: 60000 }); // shown by itself, no click needed
   check((await page.textContent('#upd')).includes(version), `the app shows ${version} by itself`);
   const old = pids();
@@ -63,6 +63,6 @@ const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
   check(installed() === version, `installed version is ${installed()}`);
   check(pids() !== '' && pids() !== old, 'the app opened again by itself');
   check(ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`).startsWith(version), 'the program file is the new one');
-  check(fs.existsSync(path.join(data, 'chats', 'keep-1.json')) && JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).onboarded === true, 'chats and settings kept');
+  check(fs.existsSync(path.join(data, 'chats', 'aaaaaaaa-0001.json')) && JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).onboarded === true, 'chats and settings kept');
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
