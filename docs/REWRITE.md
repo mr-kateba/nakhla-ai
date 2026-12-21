@@ -58,15 +58,15 @@ current-user, like Nakhla Motion), so the two never mix.
 | hardware/*, monitor.js, benchmark.js, report.js | hardware.rs, device.rs, ui/js/device.js | done: live cards, 5-min charts, LHM sensors, alerts, benchmark, device report export (`device_report`, no names or paths), device info in the chat (`share_device_info`) |
 | api:* (llama-server with a fixed key) | api.rs (own OpenAI-compatible server on 127.0.0.1:api_port, any engine) | done: key/switch apply without engine restart |
 | personas.js | personas.rs | done: built-in + own personas (same `personas.json`, read from `imported/` until the first save), chosen per chat; memory facts (Settings, chat panel, `/تذكر`) added to every chat |
-| knowledge.js, documents.js, doc-worker.js, extract.js, ocr.js | — | phase 3 (PDF/DOCX text in Rust: `pdf-extract`/`docx-rs`, embeddings via llama-server) |
-| web.js (search + SSRF guard) | — | phase 2 |
+| knowledge.js, documents.js, doc-worker.js, extract.js, ocr.js | knowledge.rs, ui/js/kb.js, ui/js/docs.js | done: same index format (reused as is), Qwen3-Embedding-0.6B in a short-lived llama-server; the page reads PDF/Word/text |
+| web.js (search + SSRF guard) | web.rs, ui/js/web.js | done: DuckDuckGo HTML results, public hosts only, redirects re-checked |
 | agent.js, tasks.js, mcp.js | agent.rs (plan → confirm → run → journal undo; protected places; optional single folder), mcp.rs (stdio JSON-RPC), tasks.rs (30 s scheduler → chat in المهام); tool rounds in ui/js/chat.js, Tools page ui/js/tools.js | done |
 | brain.js | brain.rs, ui/js/brain.js | done: folders → library folders, names list (`<data>/brain/names.json`, used by find_files), idle passes (GetLastInputInfo, 30 s check, stops when the user is back), search_my_files / find_files / read_file / open in the chat; pictures (OCR) not read yet |
 | coder.js, vscode.js, untar.js | vscode.rs (VSCodium reh-web install from GitHub + sha256, tar.gz unpack, server on 127.0.0.1 with token file, Machine settings in ink/yellow, Continue config + autocomplete block), coder.rs (second llama-server, Qwen2.5 Coder 1.5B), studio.rs (editor in a second webview over the page; vscode-cdn.net webview host served from disk via WebView2 WebResourceRequested), ui/js/studio.js | done; the Electron app's installed copy and coder model are reused read only |
 | images.js (sd-server) | images.rs (stable-diffusion.cpp Vulkan/CPU build + Z-Image Turbo, chat engine paused while drawing, gallery in `images/gallery`), ui/js/images.js (Images page + chat composer button) | done; the Electron app's program/models are reused read only |
-| voice.js (whisper), tts.js (piper) | — | phase 3 |
+| voice.js (whisper), tts.js (piper) | voice.rs (whisper-server), tts.rs (Piper, ar_JO kareem), speech.rs, ui/js/voice.js | done: microphone input, reading replies aloud; the Electron app's whisper is reused read only |
 | quick.js (global shortcut window) | quick.rs (RegisterHotKey thread, clipboard save/restore, SendInput), ui/quick.html | done (text); screen-picture shortcut: not yet |
-| translate.js, preview.js | — | phase 2/3 |
+| translate.js, preview.js | translate.rs (Word kept in place, PDF → Word page for page) | translate done; preview: not yet |
 | updates.js | tauri-plugin-updater (signed `latest.json`) | done (check + install; refused off-screen) |
 | crashlog.js, errors.js, exec.js, jsonfile.js, paths.js | util.rs + error codes | done |
 

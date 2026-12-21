@@ -199,7 +199,7 @@ export const DICT = {
     "dev.bench.power": "أقصى طاقة للكرت",
     "dev.bench.time": "مدة الاختبار",
     "dev.bench.last": "آخر الاختبارات",
-    "dev.tps": "كلمة/ث",
+    "dev.tps": "رمز/ث",
     "dev.sec": "ث",
     "quick.title": "المساعد السريع",
     "quick.enable": "تشغيل المساعد السريع",

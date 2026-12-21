@@ -87,7 +87,11 @@ function card(label, value, { sub, level, why } = {}) {
 }
 
 const lvl = (v, warn, danger) => (v == null ? null : v >= danger ? 'bad' : v >= warn ? 'warn' : null);
-const num = (v, unit = '', d = 0) => (nf(v, d) == null ? null : h('span', { class: 'n', text: `${nf(v, d)}${unit}` }));
+// An Arabic unit (رمز/ث، ث) follows the number in the page's direction; inside the number's LTR
+// span it read before the number. Latin units (%, °C, W, GB) stay inside.
+const num = (v, unit = '', d = 0) => (nf(v, d) == null ? null
+  : /[\u0600-\u06FF]/.test(unit) ? h('span', {}, h('bdi', { class: 'n', text: nf(v, d) }), unit)
+  : h('span', { class: 'n', text: `${nf(v, d)}${unit}` }));
 const ofGb = (used, total, d = 1) => h('span', {}, h('bdi', { class: 'n', text: `${nf(used / GB, d)} / ${nf(total / GB, d)}` }), ` ${t('size.gb', { n: '' }).trim()}`);
 
 function paint() {

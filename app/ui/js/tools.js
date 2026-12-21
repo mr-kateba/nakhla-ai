@@ -61,7 +61,7 @@ export async function showTools(main) {
     const st = mcpState[x.id];
     const status = !x.enabled ? t('mcp.off') : !st ? t('mcp.unknown') : st.ready ? t('mcp.ready', { n: st.tools.length }) : `${t('mcp.failed')}: ${errText(st.error)}`;
     return h('div', { class: 'mrow' },
-      h('div', {}, h('div', { class: 'nm', text: x.name }), h('div', { class: 'ds', dir: 'ltr', text: [x.command, ...(x.args || [])].join(' ') }), h('div', { class: 'mt' }, h('span', { class: st && st.ready && x.enabled ? 'ok' : st && !st.ready ? 'err' : '', text: status }))),
+      h('div', {}, h('div', { class: 'nm', dir: 'auto', text: x.name }), h('div', { class: 'ds', dir: 'ltr', text: [x.command, ...(x.args || [])].join(' ') }), h('div', { class: 'mt' }, h('span', { class: st && st.ready && x.enabled ? 'ok' : st && !st.ready ? 'err' : '', text: status }))),
       h('div', { class: 'acts' },
         seg([[false, t('settings.off')], [true, t('settings.on')]], Boolean(x.enabled), (v) => save({ mcp_servers: servers.map((y) => (y.id === x.id ? { ...y, enabled: v } : y)) })),
         h('button', { class: 'icon-btn', title: t('chat.remove'), 'aria-label': t('chat.remove'), onclick: async () => {
@@ -84,7 +84,7 @@ export async function showTools(main) {
   const dayName = (d) => t(`day.${d}`);
   if (!tasks.length) page.append(h('p', { class: 'empty', text: t('tasks.none') }));
   page.append(h('div', { class: 'rows' }, tasks.map((x) => h('div', { class: 'mrow' },
-    h('div', {}, h('div', { class: 'nm' }, h('span', { text: x.title }), h('span', { class: 'tag n', text: x.time }), x.web ? h('span', { class: 'tag', text: t('tasks.web') }) : null),
+    h('div', {}, h('div', { class: 'nm' }, h('span', { dir: 'auto', text: x.title }), h('span', { class: 'tag n', text: x.time }), x.web ? h('span', { class: 'tag', text: t('tasks.web') }) : null),
       h('div', { class: 'ds', text: x.prompt }),
       h('div', { class: 'mt' }, h('span', { text: x.days.length === 7 ? t('tasks.everyday') : x.days.map(dayName).join('، ') }), x.lastRun ? h('span', { class: 'n', text: t('tasks.last', { d: new Date(x.lastRun).toLocaleString(s.lang === 'en' ? 'en' : 'ar-u-nu-latn') }) }) : null)),
     h('div', { class: 'acts' },

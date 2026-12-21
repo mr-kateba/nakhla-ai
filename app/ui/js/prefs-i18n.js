@@ -29,7 +29,7 @@ Object.assign(DICT.ar, {
   'brain.updated': 'آخر تحديث: {t}', 'brain.running': 'يقرأ… {d} من {t}', 'brain.listing': 'يجهّز قائمة الملفات…',
   'brain.paused': 'توقف لأنك عدت للجهاز؛ يكمل في وقت الفراغ القادم.',
   'brain.needModel': 'يحتاج موديل القراءة (Qwen3 Embedding، حوالي 640 م.ب) ومحرك llama.cpp من صفحة مكتبتي.',
-  'brain.note': 'يقرأ المستندات وملفات PDF وWord والنصوص والكود. الصور لا تُقرأ بعد.',
+  'brain.note': 'يقرأ المستندات وملفات PDF و Word والنصوص والكود. الصور لا تُقرأ بعد.',
   'brain.step.search': 'بحث في ملفاتك', 'err.brain-off': 'شغّل «عقل جهازك» أولاً.',
 });
 

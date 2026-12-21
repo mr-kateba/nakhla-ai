@@ -115,7 +115,7 @@ function paintPending() {
   if (!box) return;
   box.replaceChildren();
   C.pending.images.forEach((url, i) => box.append(h('div', { class: 'att img' }, h('img', { src: url, alt: '' }), h('button', { class: 'att-x', title: t('chat.remove'), onclick: () => (C.pending.images.splice(i, 1), paintPending()) }, svg(ICON.x)))));
-  C.pending.files.forEach((f, i) => box.append(h('div', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', text: f.name }), h('span', { class: 'mt n', text: f.loading ? '…' : f.pages ? t('chat.pages', { n: f.pages }) : t('chat.chars', { n: f.chars.toLocaleString('en') }) }), h('button', { class: 'att-x', title: t('chat.remove'), onclick: () => (C.pending.files.splice(i, 1), paintPending()) }, svg(ICON.x)))));
+  C.pending.files.forEach((f, i) => box.append(h('div', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', dir: 'auto', text: f.name }), h('span', { class: 'mt n', text: f.loading ? '…' : f.pages ? t('chat.pages', { n: f.pages }) : t('chat.chars', { n: f.chars.toLocaleString('en') }) }), h('button', { class: 'att-x', title: t('chat.remove'), onclick: () => (C.pending.files.splice(i, 1), paintPending()) }, svg(ICON.x)))));
 }
 
 // Attached files go before the question, each inside <file> tags, cut to their share of the context.
@@ -292,7 +292,7 @@ function msgEl(m, live) {
   }
   const kids = [];
   if (m.role === 'user' && ((m.files && m.files.length) || (m.images && m.images.length))) {
-    kids.push(h('div', { class: 'msg-att' }, ...(m.images || []).map((url) => h('img', { src: url, alt: '' })), ...(m.files || []).map((f) => h('span', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', text: f.name })))));
+    kids.push(h('div', { class: 'msg-att' }, ...(m.images || []).map((url) => h('img', { src: url, alt: '' })), ...(m.files || []).map((f) => h('span', { class: 'att' }, svg(ICON.file), h('span', { class: 'nm', dir: 'auto', text: f.name })))));
   }
   if (Array.isArray(m.steps) && m.steps.length) kids.push(h('div', { class: 'tool-steps' }, m.steps.map((st) => h('div', { class: `tool-step${st.failed ? ' failed' : ''}` }, h('span', { class: 'ti', text: st.failed ? '×' : '•' }), h('bdi', { text: st.label })))));
   if (m.reasoning) kids.push(h('details', { class: 'think', open: live && !m.content ? true : null }, h('summary', { text: t('chat.thinking') }), h('div', { text: m.reasoning })));
@@ -303,7 +303,7 @@ function msgEl(m, live) {
   const info = [];
   if (m.error) info.push(h('span', { class: 'err', text: t('chat.err', { e: errText(m.error) }) }));
   if (m.stopped) info.push(h('span', { text: t('chat.stopped') }));
-  if (m.timings && m.timings.predicted_per_second) info.push(h('span', { class: 'n', text: t('chat.tps', { n: m.timings.predicted_per_second.toFixed(1) }) }));
+  if (m.timings && m.timings.predicted_per_second) info.push(h('span', {}, h('bdi', { class: 'n', text: m.timings.predicted_per_second.toFixed(1) }), ` ${t('chat.tps', { n: '' }).trim()}`));
   if (m.model) info.push(h('span', { class: 'ltr', text: m.model }));
   if (!live && m.role === 'assistant' && m.content) msgActions.forEach((f) => info.push(f(m)));
   if (info.length) kids.push(h('div', { class: 'info' }, info));
