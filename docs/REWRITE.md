@@ -55,13 +55,13 @@ current-user, like Nakhla Motion), so the two never mix.
 | download.js | download.rs | done |
 | llm.js (chat requests) / renderer lib/sse.js | chat.rs | done (text chat; tools later) |
 | chats.js | chats.rs, chatmgmt.rs | done: list/get/save/rename/delete, Arabic-aware search, folders, pin, backup/restore (same `chats-backup` file, with settings + personas) |
-| hardware/*, monitor.js, benchmark.js, report.js | hardware.rs, device.rs, ui/js/device.js | done: live cards, 5-min charts, LHM sensors, alerts, benchmark; device report export: not yet |
+| hardware/*, monitor.js, benchmark.js, report.js | hardware.rs, device.rs, ui/js/device.js | done: live cards, 5-min charts, LHM sensors, alerts, benchmark, device report export (`device_report`, no names or paths), device info in the chat (`share_device_info`) |
 | api:* (llama-server with a fixed key) | api.rs (own OpenAI-compatible server on 127.0.0.1:api_port, any engine) | done: key/switch apply without engine restart |
 | personas.js | personas.rs | done: built-in + own personas (same `personas.json`, read from `imported/` until the first save), chosen per chat; memory facts (Settings, chat panel, `/تذكر`) added to every chat |
 | knowledge.js, documents.js, doc-worker.js, extract.js, ocr.js | — | phase 3 (PDF/DOCX text in Rust: `pdf-extract`/`docx-rs`, embeddings via llama-server) |
 | web.js (search + SSRF guard) | — | phase 2 |
 | agent.js, tasks.js, mcp.js | agent.rs (plan → confirm → run → journal undo; protected places; optional single folder), mcp.rs (stdio JSON-RPC), tasks.rs (30 s scheduler → chat in المهام); tool rounds in ui/js/chat.js, Tools page ui/js/tools.js | done |
-| brain.js | — | phase 3 |
+| brain.js | brain.rs, ui/js/brain.js | done: folders → library folders, names list (`<data>/brain/names.json`, used by find_files), idle passes (GetLastInputInfo, 30 s check, stops when the user is back), search_my_files / find_files / read_file / open in the chat; pictures (OCR) not read yet |
 | coder.js, vscode.js, untar.js | — | phase 3 (VSCodium server + Continue) |
 | images.js (sd-server) | — | phase 3 |
 | voice.js (whisper), tts.js (piper) | — | phase 3 |
@@ -120,5 +120,12 @@ settings (language, mode, instructions, context, KV precision, temperature), upd
 
 Not yet: see "Not done" in the phase report — vision (mmproj), files/PDF, knowledge, web search, agent,
 voice, TTS, images, VS Code studio, quick assistant, personas, memory use, tasks, MCP, device monitor,
-benchmark, translate, local API for other programs, chat search/folders/pin/export, speculative decoding,
-idle unload, theme light.
+benchmark, translate, local API for other programs, chat search/folders/pin/export.
+
+Polish (branch `rust-polish`): light theme for the whole UI + "like Windows" (registry `AppsUseLightTheme`,
+because the web view's prefers-color-scheme does not follow it), faster writing (ngram) and idle unload in
+Settings (advanced; a running llama.cpp engine restarts with them), memory that learns from chats
+(`memory_auto`, ui/js/learn.js via `llm_complete`, "forget" under the reply), brain, device report, and the five
+settings the backup was missing (memoryAuto, shareDeviceInfo, quickScreenKey, brainFolders, autoUpdateCheck) —
+also carried by the first-run migration. `quick_screen_key` is kept and restored but the screen-picture
+shortcut itself is not ported yet. Harness: `polish` (no model) and `polish-model` (0.8B + reading model).
