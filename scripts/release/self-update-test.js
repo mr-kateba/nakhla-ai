@@ -22,9 +22,29 @@ const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
   execFileSync(from, ['/S']);
   const before = installed();
   check(before !== version && fs.existsSync(exe), `installed ${before}`);
-  spawn(exe, [], { detached: true, stdio: 'ignore', env: { ...process.env, NAKHLA_AI_UPDATE_URL: url, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9351' } }).unref();
-  let browser;
-  for (let i = 0; i < 60 && !browser; i++) { await wait(1000); browser = await chromium.connectOverCDP('http://127.0.0.1:9351').catch(() => null); }
+  // The build server's user is elevated, where WebView2 may ignore debugging arguments from the
+  // environment; then the app is started with a normal user's rights, as people run it.
+  const env = { NAKHLA_AI_UPDATE_URL: url, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9351', WEBVIEW2_USER_DATA_FOLDER: path.join(process.env.RUNNER_TEMP, 'wv') };
+  const connect = async (secs) => {
+    for (let k = 0; k < secs; k++) {
+      await wait(1000);
+      const b = await chromium.connectOverCDP('http://127.0.0.1:9351').catch(() => null);
+      if (b) return b;
+    }
+    console.log(ps("Get-CimInstance Win32_Process | ? { $_.Name -match 'nakhla|webview' } | % { $_.Name + ' ' + $_.ProcessId + ' ' + $_.CommandLine } | Out-String -Width 400"));
+    return null;
+  };
+  spawn(exe, [], { detached: true, stdio: 'ignore', env: { ...process.env, ...env } }).unref();
+  let browser = await connect(40);
+  if (!browser) {
+    console.log('note: no debugging port with elevated rights, starting as a normal user');
+    ps('Stop-Process -Name nakhla-ai -Force -ErrorAction SilentlyContinue');
+    await wait(2000);
+    const cmd = path.join(process.env.RUNNER_TEMP, 'start-app.cmd');
+    fs.writeFileSync(cmd, ['@echo off', ...Object.entries(env).map(([k, v]) => `set "${k}=${v}"`), `start "" "${exe}"`, ''].join('\r\n'));
+    execFileSync('runas', ['/trustlevel:0x20000', cmd], { stdio: 'inherit' });
+    browser = await connect(60);
+  }
   if (!browser) throw new Error('the app did not open');
   const page = browser.contexts()[0].pages()[0];
   await page.waitForFunction(() => window.nakhla && window.nakhla.ready, null, { timeout: 60000 });
