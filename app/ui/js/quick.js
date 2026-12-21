@@ -2,6 +2,7 @@
 // actions, a free question, and the answer streamed from the running model (chat_send).
 import { invoke, listen, win } from './api.js';
 import { t, setLang } from './i18n.js';
+import { applyTheme } from './theme.js';
 import { render } from './md.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,7 @@ function label() {
 async function showContext(ctx) {
   const s = await invoke('get_settings');
   setLang(s.lang);
+  applyTheme(s.theme);
   label();
   stop();
   Q.selected = (ctx && ctx.text) || '';

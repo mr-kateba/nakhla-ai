@@ -2,6 +2,8 @@
 // temperature alerts, the benchmark, and — for Settings — the local API and quick assistant rows.
 import { invoke, listen, h, toast } from './api.js';
 import { t, size, errText, getLang } from './i18n.js';
+import { cssVar } from './theme.js';
+import './prefs-i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const GB = 2 ** 30;
@@ -44,7 +46,9 @@ export async function showDevice(main) {
   page.append(
     h('div', { class: 'ph dev-ph' },
       h('div', {}, h('h1', { text: t('dev.title') }), h('p', { text: t('dev.sub') })),
-      h('button', { class: 'btn btn-p', id: 'dev-bench', text: t('dev.bench'), onclick: runBench })),
+      h('div', { class: 'dev-ph-acts' },
+        h('button', { class: 'btn btn-g', id: 'dev-report', title: t('dev.report.note'), text: t('dev.report'), onclick: exportReport }),
+        h('button', { class: 'btn btn-p', id: 'dev-bench', text: t('dev.bench'), onclick: runBench }))),
     h('div', { id: 'dev-alerts' }),
     h('div', { id: 'dev-now', class: 'dev-now' }),
     h('div', { id: 'dev-bench-out' }),
@@ -173,7 +177,24 @@ const CH = [
   { key: 'temp', label: 'dev.ch.temp', max: () => 100, gpu: true, series: [['gpu', (s) => s.gpu && s.gpu.temp]] },
   { key: 'mem', label: 'dev.ch.mem', max: (i, s) => Math.max(i.gpu ? i.gpu.vramMB / 1024 : 0, s && s.ram ? s.ram.totalBytes / GB : 0) || 16, series: [['gpu', (s) => s.gpu && s.gpu.memUsed != null ? s.gpu.memUsed / 1024 : null], ['cpu', (s) => s.ram && s.ram.usedBytes / GB]] },
 ];
-const COLOR = { gpu: '#F5C518', cpu: '#A6A6A0' };
+// Line colours follow the theme (yellow / grey on dark, ochre / grey on light).
+const COLOR = { get gpu() { return cssVar('--chart-1') || '#F5C518'; }, get cpu() { return cssVar('--mut') || '#A6A6A0'; } };
+window.addEventListener('nakhla:theme', () => {
+  const box = $('dev-charts');
+  if (!box) return;
+  box.replaceChildren();
+  paintCharts();
+});
+
+// "تصدير تقرير الجهاز": a JSON file the user picks (specifications, latest reading, last benchmark).
+async function exportReport() {
+  try {
+    const r = await invoke('device_report', {});
+    if (r) toast(t('dev.report.saved'));
+  } catch (e) {
+    toast(errText(e), true);
+  }
+}
 
 function paintCharts() {
   const box = $('dev-charts');
@@ -206,7 +227,7 @@ function draw(cv, c) {
   // The window grows with the data (30 s at first) up to the full history, so a fresh page shows a line.
   const first = D.hist.find((s) => !s.gap);
   const span = Math.min(D.info.historySec * 1000, Math.max(30000, first ? now - first.t : 0));
-  g.strokeStyle = '#2B2B2F';
+  g.strokeStyle = cssVar('--line') || '#2B2B2F';
   g.lineWidth = 1;
   for (const f of [0.25, 0.5, 0.75]) {
     g.beginPath();
@@ -214,7 +235,7 @@ function draw(cv, c) {
     g.lineTo(w, Math.round(hgt * f) + 0.5);
     g.stroke();
   }
-  g.fillStyle = '#7A7A74';
+  g.fillStyle = cssVar('--faint') || '#7A7A74';
   g.direction = 'ltr';
   g.textAlign = 'left';
   g.font = '10.5px Plex, Segoe UI, sans-serif';

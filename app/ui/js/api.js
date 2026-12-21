@@ -1,6 +1,8 @@
 // Calls into the Rust side, events, and small DOM helpers.
 const T = window.__TAURI__;
-export const invoke = (cmd, args) => T.core.invoke(cmd, args);
+// Off-screen test runs may answer some calls in the page (window.__nakhlaStub returns a promise, or
+// nothing to let the call through); the harness sets it, the app never does.
+export const invoke = (cmd, args) => (window.__nakhlaStub && window.__nakhlaStub(cmd, args)) || T.core.invoke(cmd, args);
 export const listen = (ev, fn) => T.event.listen(ev, (e) => fn(e.payload));
 export const win = () => T.window.getCurrentWindow();
 

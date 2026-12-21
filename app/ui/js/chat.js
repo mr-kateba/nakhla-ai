@@ -167,7 +167,17 @@ listen('chat-done', async (d) => {
   C.streaming = null;
   await save();
   if (isOpen()) paint();
+  const chat = C.chat;
+  if (chat && chat.id === s.chatId) for (const f of doneHooks) Promise.resolve(f(s.msg, chat)).catch(() => {});
 });
+// Called once a reply is finished and saved (e.g. learning facts for the memory).
+const doneHooks = [];
+export const onReplyDone = (f) => doneHooks.push(f);
+// Lines under a reply added by other modules (e.g. what the memory learned).
+const msgExtras = [];
+export const addMessageExtra = (f) => msgExtras.push(f);
+export const repaintChat = () => isOpen() && paint();
+export const saveChat = () => save();
 listen('engine-state', (s) => {
   C.engine = s;
   if (isOpen()) paintBanner();
@@ -297,6 +307,10 @@ function msgEl(m, live) {
   if (m.model) info.push(h('span', { class: 'ltr', text: m.model }));
   if (!live && m.role === 'assistant' && m.content) msgActions.forEach((f) => info.push(f(m)));
   if (info.length) kids.push(h('div', { class: 'info' }, info));
+  if (!live) for (const f of msgExtras) {
+    const e = f(m);
+    if (e) kids.push(e);
+  }
   return h('div', { class: `msg ${m.role}${m.error && !m.content ? ' error' : ''}` }, kids);
 }
 
