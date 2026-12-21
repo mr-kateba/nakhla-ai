@@ -1,0 +1,44 @@
+// The in-app update for real, on a clean Windows (build server only): the app with an older version
+// number is installed, opened, finds the new version, "Update now" is clicked; then the new version
+// must be installed and open, with the settings and chats kept.
+//   node scripts/release/self-update-test.js <older installer.exe> <new version> <url of latest.json>
+const { execFileSync, spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+if (process.env.GITHUB_ACTIONS !== 'true') { console.error('Build server only.'); process.exit(1); }
+const { chromium } = require('playwright-core');
+
+const [from, version, url] = process.argv.slice(2);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const exe = path.join(process.env.LOCALAPPDATA, 'Nakhla AI', 'nakhla-ai.exe');
+const data = path.join(process.env.LOCALAPPDATA, 'com.blazma.ai');
+const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).trim();
+const installed = () => ps("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Nakhla AI').DisplayVersion");
+const pids = () => ps("(Get-Process nakhla-ai -ErrorAction SilentlyContinue).Id -join ','");
+let bad = 0;
+const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
+
+(async () => {
+  execFileSync(from, ['/S']);
+  const before = installed();
+  check(before !== version && fs.existsSync(exe), `installed ${before}`);
+  spawn(exe, [], { detached: true, stdio: 'ignore', env: { ...process.env, NAKHLA_AI_UPDATE_URL: url, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9351' } }).unref();
+  let browser;
+  for (let i = 0; i < 60 && !browser; i++) { await wait(1000); browser = await chromium.connectOverCDP('http://127.0.0.1:9351').catch(() => null); }
+  if (!browser) throw new Error('the app did not open');
+  const page = browser.contexts()[0].pages()[0];
+  await page.waitForFunction(() => window.nakhla && window.nakhla.ready, null, { timeout: 60000 });
+  await page.evaluate(() => window.nakhla.skipSetup());
+  await page.evaluate(() => window.nakhla.invoke('chat_save', { chat: { id: 'keep-1', title: 'keep', messages: [{ role: 'user', content: 'x' }] } }));
+  await page.waitForSelector('#upd .btn-p', { timeout: 60000 }); // shown by itself, no click needed
+  check((await page.textContent('#upd')).includes(version), `the app shows ${version} by itself`);
+  const old = pids();
+  await page.click('#upd .btn-p');
+  let ok = false;
+  for (let i = 0; i < 90 && !ok; i++) { await wait(2000); ok = installed() === version && pids() !== '' && pids() !== old; }
+  check(installed() === version, `installed version is ${installed()}`);
+  check(pids() !== '' && pids() !== old, 'the app opened again by itself');
+  check(ps(`(Get-Item '${exe}').VersionInfo.ProductVersion`).startsWith(version), 'the program file is the new one');
+  check(fs.existsSync(path.join(data, 'chats', 'keep-1.json')) && JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).onboarded === true, 'chats and settings kept');
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

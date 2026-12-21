@@ -12,12 +12,36 @@ on:
         description: Version of the draft release (2.0.1)
         type: string
         required: true
+      self_update:
+        description: Test the in-app update instead (v<version> must be a public pre-release, and a draft "updater-test" must hold an older build)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 jobs:
+  self-update:
+    if: ${{ inputs.self_update }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Update the installed app from inside
+        shell: bash
+        run: |
+          gh release download updater-test -p "*.exe" -D from
+          npm install --no-save --no-package-lock --ignore-scripts playwright-core
+          node scripts/release/self-update-test.js "$(cygpath -w "$PWD/from/older.exe")" "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/latest.json"
+
   upgrade:
+    if: ${{ !inputs.self_update }}
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

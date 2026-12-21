@@ -1,4 +1,5 @@
 // Models, Engines and Settings pages.
+import { updateSetting } from './update.js';
 import { invoke, listen, h, progress, toast } from './api.js';
 import { t, size, errText, setLang } from './i18n.js';
 import { deviceSettings } from './device.js';
@@ -205,15 +206,7 @@ export async function showSettings(main, { reopenOnboarding, applyMode }) {
       toast(errText(e), true);
     }
   } }) : h('span')));
-  const upOut = h('span', { class: 'note', style: 'margin-inline-start:12px' });
-  page.append(setting(t('settings.update'), null, h('div', {}, h('button', { class: 'btn btn-g', text: t('settings.update.check'), onclick: async () => {
-    try {
-      const u = await invoke('update_check');
-      upOut.textContent = !u.enabled ? t('settings.update.off') : u.update ? t('settings.update.found', { v: u.update.version }) : t('settings.update.none');
-    } catch (e) {
-      upOut.textContent = errText(e);
-    }
-  } }), upOut)));
+  page.append(setting(t('settings.update'), null, updateSetting()));
   page.append(h('div', { id: 'set-autoup' }, setting(t('up.auto'), t('up.auto.note'), seg([[false, t('settings.off')], [true, t('settings.on')]], s.auto_update_check, (v) => set({ auto_update_check: v })))));
   for (const f of settingsSections) page.append(...[].concat(await f(s)));
   page.append(await deviceSettings());

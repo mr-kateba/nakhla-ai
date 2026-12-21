@@ -182,6 +182,12 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 .nav svg { width: 17px; height: 17px; flex: none; }
 .nav:hover { background: var(--panel); color: var(--tx); }
 .nav.on { background: var(--raised); color: var(--tx); }
+.upd { margin: 8px 4px 0; padding: 12px; border: 1px solid var(--line2); border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 10px; }
+.upd[hidden] { display: none; }
+.upd .prog { margin-top: 0; }
+.upd-t { font-size: 13px; font-weight: 600; }
+.upd-b { display: flex; gap: 8px; }
+.upd-set:not(:empty) { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; max-width: 360px; }
 .side-foot { padding: 12px 4px 2px; margin-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: var(--r); padding: 2px; gap: 2px; }
 .seg button { height: 28px; border-radius: var(--r); color: var(--mut); font-size: 12.5px; padding: 0 10px; white-space: nowrap; }

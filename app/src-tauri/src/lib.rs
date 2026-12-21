@@ -373,13 +373,33 @@ fn updater_configured(app: &AppHandle) -> bool {
     app.config().plugins.0.get("updater").map(|u| u["pubkey"].as_str().is_some_and(|k| !k.is_empty()) && u["endpoints"].as_array().is_some_and(|e| !e.is_empty())).unwrap_or(false)
 }
 
+/// The updater. NAKHLA_AI_UPDATE_URL (https only) points the release tests at a version that is not
+/// the latest yet; the installer must still carry our signature.
+fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let mut b = app.updater_builder();
+    if let Some(u) = std::env::var("NAKHLA_AI_UPDATE_URL").ok().and_then(|u| u.parse().ok()) {
+        b = b.endpoints(vec![u]).map_err(|e| e.to_string())?;
+    }
+    // On Windows the updater ends this process itself (no Exit event): stop what we started first.
+    let engines = app.state::<Arc<App>>().engines.clone();
+    b.on_before_exit(move || stop_children(&engines)).build().map_err(|e| e.to_string())
+}
+
+/// Every program the app runs beside itself (engine, MCP servers, whisper, VS Code, drawing).
+fn stop_children(engines: &Manager) {
+    engines.stop();
+    mcp::stop_all();
+    voice::whisper().stop();
+    studio::stop_all();
+}
+
 #[tauri::command]
 async fn update_check(app: AppHandle) -> Result<Value, String> {
     if !updater_configured(&app) {
         return Ok(json!({"enabled": false}));
     }
-    use tauri_plugin_updater::UpdaterExt;
-    let up = app.updater_builder().build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    let up = updater(&app)?.check().await.map_err(|e| format!("network: {e}"))?;
     Ok(json!({"enabled": true, "version": app.package_info().version.to_string(), "update": up.map(|u| json!({"version": u.version, "notes": u.body.unwrap_or_default()}))}))
 }
 
@@ -388,9 +408,22 @@ async fn update_install(app: AppHandle) -> Result<(), String> {
     if App::offscreen() {
         return Err("not in test runs".into());
     }
-    use tauri_plugin_updater::UpdaterExt;
-    let up = app.updater_builder().build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?.ok_or("no update")?;
-    up.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    let up = updater(&app)?.check().await.map_err(|e| format!("network: {e}"))?.ok_or("no update")?;
+    let (h, mut done, mut last) = (app.clone(), 0u64, std::time::Instant::now());
+    let bytes = up
+        .download(
+            move |n, total| {
+                done += n as u64;
+                if last.elapsed().as_millis() > 150 || total == Some(done) {
+                    last = std::time::Instant::now();
+                    let _ = h.emit("update-progress", json!({"done": done, "total": total}));
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| format!("update-install: {e}"))?;
+    up.install(bytes).map_err(|e| format!("update-install: {e}"))?;
     app.restart();
 }
 
@@ -473,10 +506,7 @@ pub fn run() {
         .expect("error while running Nakhla AI")
         .run(move |_app, event| {
             if let tauri::RunEvent::Exit = event {
-                on_exit.stop();
-                mcp::stop_all();
-                voice::whisper().stop();
-                studio::stop_all();
+                stop_children(&on_exit);
             }
         });
 }

@@ -14,6 +14,7 @@ import './voice.js';
 import './learn.js';
 import './brain.js';
 import './prefs.js';
+import { relabelUpdate } from './update.js';
 import { applyTheme } from './theme.js';
 import { showImages } from './images.js';
 import { showStudio, setStudioVisible } from './studio.js';
@@ -66,6 +67,7 @@ async function relabel() {
   applyTheme(s.theme);
   applyMode(s.mode);
   paintStatus(await invoke('engine_state'));
+  relabelUpdate();
 }
 
 async function boot() {
