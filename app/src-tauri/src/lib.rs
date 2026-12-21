@@ -27,6 +27,7 @@ mod util;
 mod voice;
 mod vscode;
 mod web;
+mod webhost;
 
 use engines::{Manager, StartOptions};
 use models::Downloads;

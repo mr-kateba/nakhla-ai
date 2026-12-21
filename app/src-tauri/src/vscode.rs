@@ -280,8 +280,12 @@ impl Server {
         let token = crate::util::random_hex(48);
         let token_file = root(data).join("connection-token");
         std::fs::write(&token_file, &token).map_err(|e| format!("vscode-failed: {e}"))?;
+        // The editor's page may frame the webview host pages from the app's own server (webhost.rs).
+        let preload = root(data).join("nakhla-preload.cjs");
+        std::fs::write(&preload, crate::webhost::SERVER_PRELOAD).map_err(|e| format!("vscode-failed: {e}"))?;
         let mut cmd = crate::util::hidden(dir.join(NODE_EXE));
-        cmd.arg(dir.join("out").join("server-main.js"))
+        cmd.arg("--require").arg(&preload)
+            .arg(dir.join("out").join("server-main.js"))
             .args(["--host", "127.0.0.1", "--port", &port.to_string(), "--connection-token-file"])
             .arg(&token_file)
             .args(["--accept-server-license-terms", "--telemetry-level", "off"])

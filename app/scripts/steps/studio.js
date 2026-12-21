@@ -1,7 +1,7 @@
 // VS Code page, real: VSCodium's web server build is downloaded from GitHub (kept between runs),
 // started on 127.0.0.1 with a token, and shown in a second webview over the page. Checks the
-// workbench loads with the projects folder, VS Code's webview host files are served from disk
-// (vscode-cdn.net intercepted), outside links are refused, the editor hides on other pages, a code
+// workbench loads with the projects folder, VS Code's webview host files come from the app's own
+// server (not vscode-cdn.net) and Continue's panel draws, outside links are refused, the editor hides on other pages, a code
 // block from a chat opens as a project, restart, and Continue (the AI extension) is installed from
 // Open VSX and pointed at the app's local API. No model is loaded.
 // Run: NAKHLA_AI_CDP_PORT=9302 NAKHLA_AI_TEST_DATA=D:/Tests/nakhla-ai/studio node scripts/drive.js <out> studio
@@ -66,13 +66,16 @@ const step = async ({ page, shot, check, ui, ev, log, data }) => {
   await shot('studio-ar-3-toolbar');
   await shot('studio-ar-4-editor', vs);
 
-  // VS Code's webview host files come from disk (Markdown preview, Continue's chat use them).
-  const host = 'https://0abcdef.vscode-cdn.net/insider/x/out/vs/workbench/contrib/webview/browser/pre/index.html?id=test';
+  // VS Code's webview host files come from the app's own server (Markdown preview, Continue's chat
+  // use them), not Microsoft's CDN.
+  const endpoint = await vs.evaluate(() => JSON.parse(document.getElementById('vscode-workbench-web-configuration').getAttribute('data-settings')).webviewEndpoint || '');
+  check(/^http:\/\/\{\{uuid\}\}\.localhost:\d+\/pre\/$/.test(endpoint), `webviews from the app's host server (${endpoint})`);
+  const host = `${endpoint.replace('{{uuid}}', '0abcdef')}index.html?id=test`;
   await vs.evaluate((u) => { const f = document.createElement('iframe'); f.id = 'nakhla-pre-test'; f.src = u; f.style.display = 'none'; document.body.append(f); }, host);
   let html = '';
   for (let i = 0; i < 20 && !html; i++) {
     await wait(500);
-    const fr = vs.frames().find((f) => f.url().startsWith('https://0abcdef.vscode-cdn.net/'));
+    const fr = vs.frames().find((f) => f.url().startsWith('http://0abcdef.localhost:'));
     if (fr) html = await fr.evaluate(() => document.documentElement.outerHTML).catch(() => '');
   }
   check(/Content-Security-Policy/.test(html), 'webview host page served from the installed editor (offline)');
@@ -136,6 +139,40 @@ const step = async ({ page, shot, check, ui, ev, log, data }) => {
   await wait(4000);
   await shot('studio-ar-6-connected');
   await shot('studio-ar-7-editor-connected', vs3);
+  // Continue's chat panel draws (its webview loads its script from vscode-resource.vscode-cdn.net).
+  const cerr = [];
+  const cdn = [];
+  // (vscode-resource.vscode-cdn.net addresses never leave: the webview's service worker answers them)
+  vs3.on('request', (r) => { const h = new URL(r.url()).hostname; if (h.endsWith('.vscode-cdn.net') && !h.includes('.vscode-resource.')) cdn.push(r.url()); });
+  vs3.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') cerr.push(m.text().slice(0, 200)); });
+  vs3.on('requestfailed', (r) => cerr.push(`requestfailed ${r.url().slice(0, 140)} ${r.failure() && r.failure().errorText}`));
+  await ui.call('vscode_ask_ai');
+  let panel = null;
+  for (let i = 0; i < 40 && !(panel && panel.kids > 0); i++) {
+    await wait(1000);
+    for (const f of vs3.frames()) {
+      if (!/vscode-cdn.net|.localhost:/.test(f.url())) continue;
+      const r = await f.evaluate(() => { const root = document.getElementById('root'); return root ? { kids: root.childElementCount, text: (document.body.innerText || '').slice(0, 80) } : null; }).catch(() => null);
+      if (r) panel = { ...r, url: f.url().slice(0, 120) };
+    }
+  }
+  if (!(panel && panel.kids > 0)) {
+    log('console:', cerr.slice(0, 30).join('\n  '));
+    log('frames:', vs3.frames().map((f) => f.url().slice(0, 140)).join('\n  '));
+    for (const f of vs3.frames()) {
+      if (!/vscode-cdn.net|.localhost:/.test(f.url())) continue;
+      const d = await f.evaluate(async () => {
+        const srcs = [...document.querySelectorAll('script[src],link[href]')].map((e) => e.src || e.href);
+        const res = [];
+        for (const u of srcs.slice(0, 4)) res.push(await fetch(u).then((r) => `${r.status} ${u.slice(0, 120)}`, (e) => `ERR ${e} ${u.slice(0, 120)}`));
+        return { sw: Boolean(navigator.serviceWorker && navigator.serviceWorker.controller), res, html: document.documentElement.outerHTML.slice(0, 300) };
+      }).catch((e) => String(e));
+      log('frame', f.url().slice(-60), JSON.stringify(d));
+    }
+  }
+  check(Boolean(panel && panel.kids > 0), `Continue's chat panel draws (${panel ? `${panel.kids} parts: ${panel.text.replace(/\s+/g, ' ')}` : 'no panel'})`);
+  check(cdn.length === 0, `nothing fetched from Microsoft's CDN (${cdn.length}${cdn[0] ? `: ${cdn[0].slice(0, 100)}` : ''})`);
+  await shot('studio-ar-7b-continue-panel', vs3);
   // Completion's confirmation (the model itself is not downloaded in this run).
   await page.click('#code-complete');
   await page.waitForSelector('#code-ask-ok');

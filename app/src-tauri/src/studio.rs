@@ -3,10 +3,10 @@
 //! VS Code is shown in a second webview placed over the page's `#code-host` box (the Electron app
 //! used a WebContentsView the same way). It only ever shows the local VS Code server: other
 //! addresses open in the browser. VS Code's own webviews (Markdown preview, Continue's chat) load
-//! from `https://<id>.vscode-cdn.net/.../pre/`; those few files ship in the downloaded server, so
-//! they are served from disk (works offline, nothing is fetched from Microsoft's CDN).
+//! from the app's small host server (webhost.rs) instead of Microsoft's CDN: their files ship in
+//! the downloaded editor, so they match it and work offline.
 
-use crate::{coder, images, vscode, App};
+use crate::{coder, images, vscode, webhost, App};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -118,7 +118,6 @@ pub async fn images_save(app: AppHandle, st: S<'_>, id: String) -> Result<Value,
 // ---------- VS Code ----------
 
 const LABEL: &str = "vscode";
-const WEBVIEW_PRE: &str = "/out/vs/workbench/contrib/webview/browser/pre/";
 
 static WANT_VISIBLE: AtomicBool = AtomicBool::new(false);
 /// A folder to open the next time the page shows (then cleared).
@@ -222,75 +221,16 @@ fn open_outside(u: &tauri::Url) {
     }
 }
 
-/// Serves `.../pre/<file>` for `https://*.vscode-cdn.net` from the installed server.
-#[cfg(windows)]
-fn serve_webview_host(w: &tauri::Webview, data: PathBuf) {
-    let _ = w.with_webview(move |pw| unsafe {
-        use webview2_com::Microsoft::Web::WebView2::Win32::*;
-        use webview2_com::WebResourceRequestedEventHandler;
-        use windows::core::{Interface, HSTRING, PWSTR};
-        let Ok(core) = pw.controller().CoreWebView2() else { return };
-        let env = pw.environment();
-        let filter = HSTRING::from("https://*.vscode-cdn.net/*");
-        match core.cast::<ICoreWebView2_22>() {
-            Ok(c22) => {
-                let _ = c22.AddWebResourceRequestedFilterWithRequestSourceKinds(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
-            }
-            Err(_) => {
-                let _ = core.AddWebResourceRequestedFilter(&filter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
-            }
-        }
-        let mut token = Default::default();
-        let _ = core.add_WebResourceRequested(
-            &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
-                let Some(args) = args else { return Ok(()) };
-                let req = args.Request()?;
-                let mut uri = PWSTR::null();
-                req.Uri(&mut uri)?;
-                let uri = webview2_com::take_pwstr(uri);
-                let (status, kind, body) = match pre_file(&data, &uri) {
-                    Some((kind, body)) => (200, kind, body),
-                    None => (404, "text/plain", b"Not found".to_vec()),
-                };
-                let headers = HSTRING::from(format!("Content-Type: {kind}\r\nService-Worker-Allowed: /\r\nCache-Control: no-cache"));
-                let stream = windows::Win32::UI::Shell::SHCreateMemStream(Some(&body));
-                let reason = HSTRING::from(if status == 200 { "OK" } else { "Not Found" });
-                let resp = env.CreateWebResourceResponse(stream.as_ref(), status, &reason, &headers)?;
-                args.SetResponse(&resp)?;
-                Ok(())
-            })),
-            &mut token,
-        );
-    });
-}
-
-/// (content type, bytes) of a webview host file named in a vscode-cdn.net address.
-pub fn pre_file(data: &std::path::Path, uri: &str) -> Option<(&'static str, Vec<u8>)> {
-    let u = tauri::Url::parse(uri).ok()?;
-    if !u.host_str()?.ends_with(".vscode-cdn.net") {
-        return None;
-    }
-    let path = u.path();
-    let at = path.find(WEBVIEW_PRE)?;
-    let name = &path[at + WEBVIEW_PRE.len()..];
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_') || name.starts_with('.') {
-        return None;
-    }
-    let kind = if name.ends_with(".html") {
-        "text/html; charset=utf-8"
-    } else if name.ends_with(".js") {
-        "text/javascript; charset=utf-8"
-    } else {
-        return None;
-    };
-    let dir = vscode::installed_root(data)?;
-    std::fs::read(dir.join("out").join("vs").join("workbench").join("contrib").join("webview").join("browser").join("pre").join(name)).ok().map(|b| (kind, b))
-}
-
 fn make_view(app: &AppHandle, data: PathBuf, url: &str, b: Bounds) -> Result<tauri::Webview, String> {
     let win = app.get_window("main").ok_or("vscode-failed: no window")?;
     let url = tauri::Url::parse(url).map_err(|e| format!("vscode-failed: {e}"))?;
-    let builder = tauri::webview::WebviewBuilder::new(LABEL, tauri::WebviewUrl::External(url))
+    // VS Code's own webviews (Continue's chat, Markdown preview) from the app's host server (webhost.rs).
+    let origin = url.origin().ascii_serialization();
+    let mut builder = tauri::webview::WebviewBuilder::new(LABEL, tauri::WebviewUrl::External(url));
+    if let Some(ep) = webhost::endpoint(&data) {
+        builder = builder.initialization_script(webhost::init_script(&origin, &ep));
+    }
+    let builder = builder
         .background_color(tauri::window::Color(11, 11, 12, 255))
         .on_navigation(|u| {
             if is_own(u) || u.scheme() == "about" || u.scheme() == "data" || u.scheme() == "blob" {
@@ -313,12 +253,7 @@ fn make_view(app: &AppHandle, data: PathBuf, url: &str, b: Bounds) -> Result<tau
                 _ => PermissionResponse::Deny,
             }
         });
-    let w = win.add_child(builder, tauri::LogicalPosition::new(b.x, b.y), tauri::LogicalSize::new(b.width.max(1.0), b.height.max(1.0))).map_err(|e| format!("vscode-failed: {e}"))?;
-    #[cfg(windows)]
-    serve_webview_host(&w, data);
-    #[cfg(not(windows))]
-    let _ = data;
-    Ok(w)
+    win.add_child(builder, tauri::LogicalPosition::new(b.x, b.y), tauri::LogicalSize::new(b.width.max(1.0), b.height.max(1.0))).map_err(|e| format!("vscode-failed: {e}"))
 }
 
 /// Shows the editor over the page's box; starts the server first when needed.
@@ -504,29 +439,3 @@ pub fn stop_all() {
     images::cancel();
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_webview_host_files_are_served() {
-        let d = std::env::temp_dir().join(format!("nakhla-pre-{}", crate::util::random_hex(6)));
-        let root = d.join("vs");
-        let pre = root.join("out/vs/workbench/contrib/webview/browser/pre");
-        std::fs::create_dir_all(&pre).unwrap();
-        std::fs::write(root.join("out/server-main.js"), "").unwrap();
-        std::fs::write(root.join(if cfg!(windows) { "node.exe" } else { "node" }), "").unwrap();
-        std::fs::write(pre.join("index.html"), "<p>").unwrap();
-        std::fs::write(pre.join("service-worker.js"), "x").unwrap();
-        std::env::set_var("NAKHLA_AI_VSCODE_DIR", &root);
-        let base = "https://0abc.vscode-cdn.net/insider/ef65/out/vs/workbench/contrib/webview/browser/pre/";
-        let (k, b) = pre_file(&d, &format!("{base}index.html?id=1&parentId=2")).unwrap();
-        assert_eq!((k, b.as_slice()), ("text/html; charset=utf-8", b"<p>".as_slice()));
-        assert_eq!(pre_file(&d, &format!("{base}service-worker.js")).unwrap().0, "text/javascript; charset=utf-8");
-        assert!(pre_file(&d, &format!("{base}..%2Fx.js")).is_none());
-        assert!(pre_file(&d, &format!("{base}missing.js")).is_none());
-        assert!(pre_file(&d, "https://evil.example/out/vs/workbench/contrib/webview/browser/pre/index.html").is_none());
-        std::env::remove_var("NAKHLA_AI_VSCODE_DIR");
-        let _ = std::fs::remove_dir_all(d);
-    }
-}
