@@ -116,6 +116,18 @@ pub fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port()).unwrap_or(18090)
 }
 
+/// The port used last time (kept in `file`) when it is still free, else a new free one (saved).
+/// Pages keep their origin, so what they keep in their storage survives a restart.
+pub fn sticky_port(file: &std::path::Path) -> u16 {
+    let last = std::fs::read_to_string(file).ok().and_then(|s| s.trim().parse::<u16>().ok()).filter(|p| *p >= 1024);
+    if let Some(p) = last.filter(|p| std::net::TcpListener::bind(("127.0.0.1", *p)).is_ok()) {
+        return p;
+    }
+    let p = free_port();
+    let _ = std::fs::write(file, p.to_string());
+    p
+}
+
 pub fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().user_agent(USER_AGENT).timeout_connect(Duration::from_secs(15)).timeout_read(Duration::from_secs(60)).build()
 }

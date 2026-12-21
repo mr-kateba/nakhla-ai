@@ -170,7 +170,7 @@ const step = async ({ page, shot, check, ui, ev, log, data }) => {
       log('frame', f.url().slice(-60), JSON.stringify(d));
     }
   }
-  check(Boolean(panel && panel.kids > 0), `Continue's chat panel draws (${panel ? `${panel.kids} parts: ${panel.text.replace(/\s+/g, ' ')}` : 'no panel'})`);
+  check(Boolean(panel && panel.kids > 0), `Continue's chat panel draws (${panel ? `${panel.kids} parts: ${panel.text.replace(/\s+/g, ' ').slice(0, 40)}… at ${new URL(panel.url).host}` : 'no panel'})`);
   check(cdn.length === 0, `nothing fetched from Microsoft's CDN (${cdn.length}${cdn[0] ? `: ${cdn[0].slice(0, 100)}` : ''})`);
   await shot('studio-ar-7b-continue-panel', vs3);
   // Completion's confirmation (the model itself is not downloaded in this run).

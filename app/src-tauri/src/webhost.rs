@@ -27,7 +27,8 @@ pub fn endpoint(data: &Path) -> Option<String> {
 }
 
 fn start(data: PathBuf) -> Option<u16> {
-    let l = TcpListener::bind("127.0.0.1:0").ok()?;
+    // The same port as last time (the webviews' origins, and their storage, stay the same).
+    let l = TcpListener::bind(("127.0.0.1", crate::util::sticky_port(&crate::vscode::root(&data).join("webhost-port")))).or_else(|_| TcpListener::bind("127.0.0.1:0")).ok()?;
     let port = l.local_addr().ok()?.port();
     std::thread::Builder::new()
         .name("webview-host".into())

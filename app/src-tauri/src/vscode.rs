@@ -276,7 +276,9 @@ impl Server {
             std::fs::create_dir_all(&d).map_err(|e| format!("vscode-failed: {e}"))?;
         }
         sync_machine_settings(data, dark);
-        let port = crate::util::free_port();
+        // Same port as last time when free: the editor's origin, and with it its webviews' origins
+        // (Continue keeps its "onboarding done" there), stay the same.
+        let port = crate::util::sticky_port(&root(data).join("port"));
         let token = crate::util::random_hex(48);
         let token_file = root(data).join("connection-token");
         std::fs::write(&token_file, &token).map_err(|e| format!("vscode-failed: {e}"))?;
