@@ -162,7 +162,9 @@ fn walk(d: &Path, depth: u32, out: &mut Vec<LocalFile>) {
             if name.contains("-of-") && !name.contains("-00001-of-") {
                 continue;
             }
-            let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+            // The Hugging Face cache uses links: the file behind the link counts. A link to a deleted
+            // file, or a file that is not a GGUF, is not a model on this computer.
+            let Some(size) = gguf_size(&p) else { continue };
             let mmproj = std::fs::read_dir(d).ok().and_then(|rd| {
                 rd.flatten().map(|x| x.path()).find(|x| {
                     let n = x.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
@@ -172,6 +174,13 @@ fn walk(d: &Path, depth: u32, out: &mut Vec<LocalFile>) {
             out.push(LocalFile { path: p.to_string_lossy().into_owned(), name, size, catalog_id: None, mmproj: mmproj.map(|m| m.to_string_lossy().into_owned()) });
         }
     }
+}
+
+fn gguf_size(p: &Path) -> Option<u64> {
+    let mut f = std::fs::File::open(p).ok()?;
+    let mut magic = [0u8; 4];
+    std::io::Read::read_exact(&mut f, &mut magic).ok()?;
+    (&magic == b"GGUF").then(|| f.metadata().map(|m| m.len()).unwrap_or(0))
 }
 
 pub fn match_catalog(path: &str, cat: &[CatalogModel]) -> Option<String> {
@@ -472,12 +481,13 @@ mod tests {
         let d = std::env::temp_dir().join(format!("nakhla-scan-{}", crate::util::now_ms()));
         let snap = d.join("old/models--unsloth--Qwen3.5-0.8B-GGUF/snapshots/abc");
         std::fs::create_dir_all(&snap).unwrap();
-        std::fs::write(snap.join("Qwen3.5-0.8B-Q4_K_M.gguf"), b"x").unwrap();
+        std::fs::write(snap.join("Qwen3.5-0.8B-Q4_K_M.gguf"), b"GGUFx").unwrap();
         std::fs::write(snap.join("mmproj-BF16.gguf"), b"x").unwrap();
         let own = d.join("new/unsloth--Qwen3.5-4B-GGUF");
         std::fs::create_dir_all(&own).unwrap();
-        std::fs::write(own.join("Qwen3.5-4B-Q4_K_M.gguf"), b"x").unwrap();
-        std::fs::write(d.join("new/my-own.gguf"), b"x").unwrap();
+        std::fs::write(own.join("Qwen3.5-4B-Q4_K_M.gguf"), b"GGUFx").unwrap();
+        std::fs::write(d.join("new/my-own.gguf"), b"GGUFx").unwrap();
+        std::fs::write(d.join("new/broken.gguf"), b"").unwrap(); // not a model: must not be offered
         let found = scan(&[d.join("old"), d.join("new")], &c);
         let ids: Vec<Option<&str>> = found.iter().map(|f| f.catalog_id.as_deref()).collect();
         assert_eq!(found.len(), 3, "{found:?}");

@@ -67,7 +67,7 @@ pub struct Connection {
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct EngineState {
     pub engine: String,
-    pub phase: String, // stopped | installing | starting | ready | error
+    pub phase: String, // stopped | installing | installed | starting | idle (runs, no model yet) | ready | error
     pub stage: String, // download | extract | verify | test | load
     pub done: u64,
     pub total: u64,
@@ -125,6 +125,20 @@ impl Manager {
         }
     }
 
+    /// The running engine even before a model is chosen (Magnitude's own list and downloads).
+    pub fn link(&self) -> Option<Connection> {
+        if matches!(self.state().phase.as_str(), "ready" | "idle") {
+            self.conn.lock().unwrap().clone()
+        } else {
+            None
+        }
+    }
+
+    /// Shows why an engine could not even be started.
+    pub fn fail(&self, engine: &str, model_id: &str, e: String) {
+        self.update(|s| *s = EngineState { engine: engine.into(), model_id: model_id.into(), phase: "error".into(), error: Some(e), ..Default::default() });
+    }
+
     pub fn log_tail(&self) -> String {
         let l = self.log.lock().unwrap();
         l[l.len().saturating_sub(40)..].join("\n")
@@ -160,11 +174,17 @@ impl Manager {
 
     /// Engines page / onboarding: each engine with whether it is here or reachable.
     pub fn overview(&self, has_nvidia: bool) -> Value {
+        let (ollama, lmstudio) = std::thread::scope(|s| {
+            let a = s.spawn(|| external_models("ollama").is_some());
+            let b = s.spawn(|| external_models("lmstudio").is_some());
+            (a.join().unwrap_or(false), b.join().unwrap_or(false))
+        });
         let list: Vec<Value> = infos()
             .into_iter()
             .map(|i| {
                 let found = match i.id {
-                    "ollama" | "lmstudio" => external_models(i.id).is_some(),
+                    "ollama" => ollama,
+                    "lmstudio" => lmstudio,
                     id => self.installed(id),
                 };
                 json!({ "info": i, "installed": found, "recommended": i.id == "llamacpp", "nvidia": has_nvidia })
@@ -279,7 +299,8 @@ impl Manager {
                 }
                 let conn = Connection { engine: engine.into(), base: format!("{base}/v1"), key: None, model: model.into(), model_id: model_id.into(), port: 0, vision: false };
                 *self.conn.lock().unwrap() = Some(conn);
-                self.update(|s| s.phase = "ready".into());
+                self.update(|s| s.phase = if model.is_empty() { "idle" } else { "ready" }.into());
+                self.watch_external(run, engine.to_string());
                 return Ok(());
             }
             other => return Err(format!("unknown engine {other}")),
@@ -302,11 +323,12 @@ impl Manager {
         self.wait_ready(run, &launch)?;
         if engine == "magnitude" && !model.is_empty() {
             // Load now so the first message does not wait for it.
-            let _ = magnitude::cli(&dir, conn.port, &["models", "load", model], Duration::from_secs(600));
+            magnitude::load(&dir, conn.port, model)?;
         }
+        let phase = if engine == "magnitude" && model.is_empty() { "idle" } else { "ready" };
         *self.conn.lock().unwrap() = Some(conn);
-        self.update(|s| s.phase = "ready".into());
-        self.watch(run, launch);
+        self.update(|s| s.phase = phase.into());
+        self.watch(run, launch, phase);
         Ok(())
     }
 
@@ -398,8 +420,31 @@ impl Manager {
         }
     }
 
+    /// Ollama and LM Studio are not ours: when the user closes them the app must stop saying "ready".
+    fn watch_external(self: &Arc<Self>, run: u64, engine: String) {
+        let me = self.clone();
+        std::thread::spawn(move || {
+            let mut missed = 0;
+            loop {
+                std::thread::sleep(Duration::from_secs(4));
+                if me.run_id.load(Ordering::SeqCst) != run {
+                    return;
+                }
+                missed = if external_models(&engine).is_some() { 0 } else { missed + 1 };
+                if missed >= 2 && me.run_id.load(Ordering::SeqCst) == run {
+                    *me.conn.lock().unwrap() = None;
+                    me.update(|s| {
+                        s.phase = "error".into();
+                        s.error = Some(format!("{engine}-not-running"));
+                    });
+                    return;
+                }
+            }
+        });
+    }
+
     /// Health watch: a crash after it had worked starts it again, up to MAX_RESTARTS times.
-    fn watch(self: &Arc<Self>, run: u64, l: Launch) {
+    fn watch(self: &Arc<Self>, run: u64, l: Launch, phase: &'static str) {
         let me = self.clone();
         std::thread::spawn(move || {
             let mut restarts = 0u32;
@@ -432,7 +477,7 @@ impl Manager {
                 if me.spawn(&l).is_err() || me.wait_ready(run, &l).is_err() {
                     continue;
                 }
-                me.update(|s| s.phase = "ready".into());
+                me.update(|s| s.phase = phase.into());
             }
         });
     }
@@ -496,7 +541,12 @@ pub fn external_base(id: &str) -> String {
 
 /// The models a running Ollama / LM Studio offers (None when it is not running).
 pub fn external_models(id: &str) -> Option<Vec<String>> {
-    let (code, body) = crate::util::probe(&format!("{}/v1/models", external_base(id)), None);
+    let base = external_base(id);
+    // Windows takes 2 seconds to refuse a closed local port; a program that runs answers at once.
+    if let Some(addr) = base.strip_prefix("http://").and_then(|a| a.trim_end_matches('/').parse::<std::net::SocketAddr>().ok()) {
+        std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(250)).ok()?;
+    }
+    let (code, body) = crate::util::probe(&format!("{base}/v1/models"), None);
     if code != 200 {
         return None;
     }
@@ -561,6 +611,15 @@ mod tests {
         assert!(unzip(&bad, &d.join("out2")).is_err());
         assert!(!d.join("evil.txt").exists());
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_program_that_is_not_running_is_known_at_once() {
+        std::env::set_var("NAKHLA_AI_LMSTUDIO_URL", format!("http://127.0.0.1:{}", crate::util::free_port()));
+        let t = Instant::now();
+        assert!(external_models("lmstudio").is_none());
+        assert!(t.elapsed() < Duration::from_millis(800), "{:?}", t.elapsed());
+        std::env::remove_var("NAKHLA_AI_LMSTUDIO_URL");
     }
 
     #[test]

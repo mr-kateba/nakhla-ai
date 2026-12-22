@@ -132,17 +132,23 @@ async function paneModel(p) {
   if (ob.engine === 'magnitude') {
     // Magnitude chooses from its own list, so it starts first.
     const st = await invoke('engine_state');
-    if (!(st.engine === 'magnitude' && ['ready', 'starting', 'installing'].includes(st.phase))) await invoke('engine_start', { engine: 'magnitude', model: '' });
+    if (!(st.engine === 'magnitude' && ['ready', 'idle', 'starting', 'installing'].includes(st.phase))) await invoke('engine_start', { engine: 'magnitude', model: '' });
   }
   await loadModels();
-  if (ob.engine === 'magnitude') ob.poll = setInterval(loadModels, 2500);
+  if (ob.engine === 'magnitude') ob.poll = setInterval(() => loadModels(true), 2500);
   paintEngineLine();
 }
 
-async function loadModels() {
+let loading = 0;
+async function loadModels(polled = false) {
+  // The timer never piles up questions on a slow engine; a click always gets the newest answer.
+  if (polled === true && loading) return;
+  if (!$('ob-models')) return;
+  const engine = ob.engine;
+  loading += 1;
+  const r = await invoke('models_overview', { engine }).finally(() => (loading -= 1));
   const list = $('ob-models');
-  if (!list) return;
-  const r = await invoke('models_overview', { engine: ob.engine });
+  if (!list || engine !== ob.engine) return;
   ob.models = r;
   for (const d of r.downloads || []) ob.dl[d.id] = ob.dl[d.id] || d;
   list.replaceChildren();
@@ -156,6 +162,7 @@ async function loadModels() {
     list.append(h('p', { class: 'ds', text: t('ob.model.external.off') }), h('button', { class: 'btn btn-g', onclick: loadModels, text: t('ob.model.refresh') }));
     return;
   }
+  if (r.preparing) list.append(h('div', { style: 'margin-bottom:18px' }, progress(r.preparing.done, r.preparing.total, t('models.preparing'))));
   const models = r.models || [];
   if (!ob.model || !models.some((m) => m.id === ob.model)) ob.model = models.find((m) => m.installed && m.id === r.recommended)?.id || r.recommended || models.find((m) => m.installed)?.id || models[0]?.id || '';
   const rec = models.find((m) => m.id === r.recommended);

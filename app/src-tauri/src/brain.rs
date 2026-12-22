@@ -183,7 +183,7 @@ pub fn start(st: Arc<App>, app: AppHandle) {
     });
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn brain_status(st: S) -> Value {
     status(&st)
 }

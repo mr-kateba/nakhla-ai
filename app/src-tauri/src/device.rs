@@ -496,7 +496,7 @@ fn run_benchmark(st: &crate::App) -> Result<Value, String> {
 
 type S<'a> = State<'a, Arc<crate::App>>;
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn device_info(st: S, m: M) -> Value {
     let hw = st.hw();
     let limits = m.limits(hw.gpu.is_some());

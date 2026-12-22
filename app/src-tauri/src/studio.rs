@@ -83,12 +83,12 @@ pub async fn images_generate(st: S<'_>, prompt: String, size: Option<String>) ->
     r
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn images_list(st: S) -> Vec<Value> {
     images::list(&st.dir)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn images_get(st: S, id: String) -> Result<String, String> {
     images::data_url(&st.dir, &id)
 }

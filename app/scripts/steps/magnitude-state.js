@@ -14,8 +14,8 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   fs.mkdirSync(path.join(home, 'state'), { recursive: true });
   fs.writeFileSync(path.join(home, 'state', 'models.json'), '{}');
   await ui.call('engine_start', { engine: 'magnitude', model: '' });
-  const s = await until(ui, (x) => x.phase === 'ready' || x.phase === 'error', 300);
-  check(s === undefined || s.phase === 'ready', `Magnitude starts over an imported state folder ${s && s.error ? s.error : ''}`);
+  const s = await until(ui, (x) => x.phase === 'idle' || x.phase === 'error', 300);
+  check(s === undefined || s.phase === 'idle', `Magnitude starts over an imported state folder ${s && s.error ? s.error : ''}`);
   check(fs.existsSync(path.join(home, 'state-imported', 'models.json')) && fs.existsSync(path.join(home, 'state', 'application.lock')), 'the old folder was set aside, Magnitude made its own');
   await ui.call('engine_stop');
 
@@ -39,7 +39,7 @@ module.exports = async ({ page, shot, check, ui, ev, log, data }) => {
   // The cause gone: "try again" works.
   fs.rmSync(path.join(home, 'state'), { recursive: true, force: true });
   await page.click('#ob-engretry');
-  await ui.waitFor(() => window.nakhla.invoke('engine_state').then((x) => x.phase === 'ready'), null, 180000);
+  await ui.waitFor(() => window.nakhla.invoke('engine_state').then((x) => x.phase === 'idle'), null, 180000);
   check(true, 'try again starts the engine');
   await page.waitForSelector('#ob-models .choice', { timeout: 120000 }).then(() => check(true, 'its models are listed'), () => check(false, 'its models are listed'));
   await shot('magnitude-ar-models');

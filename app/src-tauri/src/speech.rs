@@ -32,7 +32,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 
 // ---------- voice input ----------
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn voice_status(st: S) -> Value {
     let mut v = voice::status(&st.dir, &st.settings().voice_model);
     v["running"] = json!(voice::whisper().running());
@@ -75,7 +75,7 @@ pub async fn voice_transcribe(st: S<'_>, request: Request<'_>) -> Result<Value, 
 
 // ---------- reading aloud ----------
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn tts_status(st: S) -> Value {
     tts::status(&st.dir)
 }
@@ -126,7 +126,7 @@ pub async fn translate_parse_docx(request: Request<'_>) -> Result<Value, String>
 }
 
 /// The text of each PDF page (read by pdf.js in the page).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn translate_parse_pdf(name: String, pages: Vec<String>) -> Result<Value, String> {
     let (job, units) = translate::parse_pdf_pages(&pages)?;
     translate::check_units(&units)?;

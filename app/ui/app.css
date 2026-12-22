@@ -254,6 +254,7 @@ h1, h2, h3 { font-family: var(--head); font-weight: 600; margin: 0; text-wrap: b
 .mrow .nm { font: 600 14.5px var(--head); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .mrow .ds { color: var(--mut); font-size: 13px; margin-top: 2px; max-width: 62ch; }
 .mrow .mt { color: var(--faint); font-size: 12.5px; display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+.mrow .mt .here { color: var(--tx); }
 .mrow .acts { display: flex; gap: 6px; align-items: center; }
 .mrow .prog { grid-column: 1 / -1; margin-top: 0; }
 .logbox { direction: ltr; text-align: left; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 12px; font: 12px/1.5 Consolas, monospace; color: var(--mut); white-space: pre-wrap; max-height: 260px; overflow-y: auto; user-select: text; }

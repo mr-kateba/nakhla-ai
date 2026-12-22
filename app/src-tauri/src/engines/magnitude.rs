@@ -214,6 +214,28 @@ pub fn cli(dir: &Path, port: u16, args: &[&str], timeout: Duration) -> Result<Va
     }
 }
 
+/// Loads a model now, so the first message does not wait; a model that does not load is an error.
+pub fn load(dir: &Path, port: u16, model: &str) -> Result<(), String> {
+    let (_, exe) = installed(dir).ok_or("magnitude-missing")?;
+    let mut c = crate::util::hidden(&exe);
+    c.args(["models", "load", model, "--json"]).envs(child_env(dir, Some(port))).current_dir(exe.parent().unwrap());
+    let (ok, out) = crate::util::run_capture(c, Duration::from_secs(600));
+    if ok { Ok(()) } else { Err(format!("magnitude-load\n{}", out.trim().chars().take(400).collect::<String>())) }
+}
+
+/// Magnitude measures the card after its first start and lists nothing until then: how far it is.
+pub fn preparing(list: &Value) -> Value {
+    let p = &list["preparation"];
+    let (m, a) = (&p["measurement"], &p["assessment"]);
+    if m["_tag"] == "Measuring" {
+        return json!({"done": m["progress"]["completed"].as_u64().unwrap_or(0), "total": m["progress"]["total"].as_u64().unwrap_or(0)});
+    }
+    if a["complete"] == false || p["discovery"]["complete"] == false {
+        return json!({"done": a["settledModels"].as_u64().unwrap_or(0), "total": a["totalModels"].as_u64().unwrap_or(0)});
+    }
+    Value::Null
+}
+
 /// One model in the shape the pages use.
 pub fn shape(x: &Value, downloaded: bool) -> Value {
     let pres = &x["presentation"];
@@ -235,10 +257,15 @@ pub fn shape(x: &Value, downloaded: bool) -> Value {
 
 /// Downloaded models + Magnitude's recommendations for this computer.
 pub fn list_models(dir: &Path, port: u16) -> Value {
-    let rec = cli(dir, port, &["models", "recommend", "--limit", "12"], Duration::from_secs(60)).unwrap_or(Value::Null);
-    let loc = cli(dir, port, &["models", "list"], Duration::from_secs(60)).unwrap_or(Value::Null);
+    let (rec, loc) = std::thread::scope(|s| {
+        let r = s.spawn(|| cli(dir, port, &["models", "recommend", "--limit", "12"], Duration::from_secs(60)));
+        let l = cli(dir, port, &["models", "list"], Duration::from_secs(60));
+        (r.join().unwrap_or_else(|_| Err("magnitude-cli".into())), l)
+    });
+    let error = loc.as_ref().err().or(rec.as_ref().err()).cloned();
+    let (rec, loc) = (rec.unwrap_or(Value::Null), loc.unwrap_or(Value::Null));
     let mut out: Vec<Value> = vec![];
-    for m in loc["models"].as_array().into_iter().flatten() {
+    for m in loc["models"].as_array().into_iter().flatten().filter(|m| m["modelId"].is_string()) {
         let done = m["acquisitionState"].is_null() || m["acquisitionState"]["_tag"] == "Installed";
         out.push(shape(m, done));
     }
@@ -257,7 +284,7 @@ pub fn list_models(dir: &Path, port: u16) -> Value {
         .filter(|m| m["fit"] == "gpu" && m["speed"].as_f64().is_none_or(|s| s >= 15.0))
         .max_by(|a, b| a["intelligence"].as_f64().unwrap_or(0.0).total_cmp(&b["intelligence"].as_f64().unwrap_or(0.0)))
         .map(|m| m["id"].clone());
-    json!({"models": out, "recommended": best, "initializing": rec["initializing"].as_bool().unwrap_or(false) || loc["initializing"].as_bool().unwrap_or(false)})
+    json!({"models": out, "recommended": best, "preparing": preparing(&loc), "error": error, "initializing": rec["initializing"].as_bool().unwrap_or(false) || loc["initializing"].as_bool().unwrap_or(false)})
 }
 
 #[cfg(test)]
@@ -288,6 +315,13 @@ mod tests {
         heal_state(&dir);
         assert!(data.join("state/application.lock").exists());
         let _ = std::fs::remove_dir_all(dir);
+    }
+    #[test]
+    fn says_when_it_still_measures_the_card() {
+        let l = json!({"preparation": {"discovery": {"complete": true}, "assessment": {"complete": false, "settledModels": 26, "totalModels": 55}, "measurement": {"_tag": "Measuring", "progress": {"completed": 3, "total": 121}}}});
+        assert_eq!(preparing(&l), json!({"done": 3, "total": 121}));
+        assert_eq!(preparing(&json!({"preparation": {"discovery": {"complete": true}, "assessment": {"complete": true}, "measurement": {"_tag": "Measured"}}})), Value::Null);
+        assert_eq!(preparing(&Value::Null), Value::Null);
     }
     #[test]
     fn host_script_is_bundled() {

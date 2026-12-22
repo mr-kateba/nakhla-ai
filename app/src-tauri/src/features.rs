@@ -18,7 +18,7 @@ fn kb_model(st: &App) -> Option<PathBuf> {
     knowledge::find_model(&st.model_dirs())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn kb_status(st: S) -> Value {
     let mut v = knowledge::status(&st.dir);
     v["model"] = json!(kb_model(&st));
@@ -56,13 +56,13 @@ pub fn kb_remove_folder(st: S, path: String) -> Value {
     knowledge::status(&st.dir)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn kb_plan(st: S) -> Vec<Value> {
     knowledge::plan(&st.dir)
 }
 
 /// The bytes of a file inside a library folder, for the page's document reader.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn kb_read(st: S, path: String) -> Result<tauri::ipc::Response, String> {
     let p = Path::new(&path);
     if !knowledge::inside_folders(&st.dir, p) {

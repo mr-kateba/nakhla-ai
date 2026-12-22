@@ -137,38 +137,54 @@ fn set_settings(st: S, patch: Value) -> Settings {
     s.clone()
 }
 
-#[tauri::command]
-fn hardware(st: S, refresh: Option<bool>) -> hardware::Hardware {
-    if refresh == Some(true) {
-        *st.hw.lock().unwrap() = None;
-    }
-    st.hw()
+/// Work that waits (a program, the network, the disk) goes here. A plain command runs on the
+/// thread that draws the window: whatever waits there freezes the whole app.
+async fn off_ui<T: Send + 'static>(st: &S<'_>, f: impl FnOnce(&App) -> T + Send + 'static) -> Result<T, String> {
+    let st = st.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || f(&st)).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn engines_overview(st: S) -> Value {
-    let hw = st.hw();
-    let mut v = st.engines.overview(hw.gpu.is_some());
-    v["selected"] = json!(st.settings().engine);
-    v["log"] = json!(st.engines.log_tail());
-    v
+async fn hardware(st: S<'_>, refresh: Option<bool>) -> Result<hardware::Hardware, String> {
+    off_ui(&st, move |st| {
+        if refresh == Some(true) {
+            *st.hw.lock().unwrap() = None;
+        }
+        st.hw()
+    })
+    .await
 }
 
 #[tauri::command]
-fn engine_install(st: S, id: String) {
-    st.engines.install_bg(id, st.hw().gpu.map(|g| g.cuda_major));
+async fn engines_overview(st: S<'_>) -> Result<Value, String> {
+    off_ui(&st, |st| {
+        let hw = st.hw();
+        let mut v = st.engines.overview(hw.gpu.is_some());
+        v["selected"] = json!(st.settings().engine);
+        v["log"] = json!(st.engines.log_tail());
+        v
+    })
+    .await
+}
+
+#[tauri::command]
+async fn engine_install(st: S<'_>, id: String) -> Result<(), String> {
+    off_ui(&st, move |st| st.engines.install_bg(id, st.hw().gpu.map(|g| g.cuda_major))).await
 }
 
 /// Starts the chosen engine with the chosen model (from settings unless given).
 #[tauri::command]
-fn engine_start(st: S, engine: Option<String>, model: Option<String>) -> Result<(), String> {
-    let s = st.settings();
-    st.start_engine(engine.unwrap_or(s.engine), model.unwrap_or(s.model))
+async fn engine_start(st: S<'_>, engine: Option<String>, model: Option<String>) -> Result<(), String> {
+    off_ui(&st, move |st| {
+        let s = st.settings();
+        st.start_engine(engine.unwrap_or(s.engine), model.unwrap_or(s.model))
+    })
+    .await?
 }
 
 #[tauri::command]
-fn engine_stop(st: S) {
-    st.engines.stop();
+async fn engine_stop(st: S<'_>) -> Result<(), String> {
+    off_ui(&st, |st| st.engines.stop()).await
 }
 
 #[tauri::command]
@@ -189,13 +205,17 @@ fn engine_crash_test(st: S) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn models_overview(st: S, engine: Option<String>) -> Value {
+async fn models_overview(st: S<'_>, engine: Option<String>) -> Result<Value, String> {
+    off_ui(&st, move |st| models_overview_now(st, engine)).await
+}
+
+fn models_overview_now(st: &App, engine: Option<String>) -> Value {
     let s = st.settings();
     let engine = engine.unwrap_or(s.engine.clone());
     match engine.as_str() {
         "magnitude" => {
             let state = st.engines.state();
-            match st.engines.connection().filter(|c| c.engine == "magnitude") {
+            match st.engines.link().filter(|c| c.engine == "magnitude") {
                 Some(c) => {
                     let mut v = engines::magnitude::list_models(&st.engines.engine_dir("magnitude"), c.port);
                     v["engine"] = json!("magnitude");
@@ -232,7 +252,11 @@ fn model_cancel(st: S, id: String) {
 }
 
 #[tauri::command]
-fn model_delete(st: S, id: String) -> Result<(), String> {
+async fn model_delete(st: S<'_>, id: String) -> Result<(), String> {
+    off_ui(&st, move |st| model_delete_now(st, id)).await?
+}
+
+fn model_delete_now(st: &App, id: String) -> Result<(), String> {
     // Only files in our own models folder; the Electron app's folder is never changed.
     let own = st.models_dir();
     for f in st.local_models().into_iter().filter(|f| f.catalog_id.as_deref() == Some(&id)) {
@@ -245,18 +269,21 @@ fn model_delete(st: S, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn magnitude_pull(st: S, id: String) -> Result<Value, String> {
-    let c = st.engines.connection().filter(|c| c.engine == "magnitude").ok_or("engine-not-ready")?;
-    engines::magnitude::cli(&st.engines.engine_dir("magnitude"), c.port, &["models", "pull", &id], std::time::Duration::from_secs(60))
+async fn magnitude_pull(st: S<'_>, id: String) -> Result<Value, String> {
+    off_ui(&st, move |st| magnitude_models(st, "pull", &id)).await?
 }
 
 #[tauri::command]
-fn magnitude_cancel(st: S, id: String) -> Result<Value, String> {
-    let c = st.engines.connection().filter(|c| c.engine == "magnitude").ok_or("engine-not-ready")?;
-    engines::magnitude::cli(&st.engines.engine_dir("magnitude"), c.port, &["models", "cancel", &id], std::time::Duration::from_secs(60))
+async fn magnitude_cancel(st: S<'_>, id: String) -> Result<Value, String> {
+    off_ui(&st, move |st| magnitude_models(st, "cancel", &id)).await?
 }
 
-#[tauri::command]
+fn magnitude_models(st: &App, what: &str, id: &str) -> Result<Value, String> {
+    let c = st.engines.link().filter(|c| c.engine == "magnitude").ok_or("engine-not-ready")?;
+    engines::magnitude::cli(&st.engines.engine_dir("magnitude"), c.port, &["models", what, id], std::time::Duration::from_secs(60))
+}
+
+#[tauri::command(async)]
 fn chats_list(st: S) -> Vec<Value> {
     chats::list(&st.dir.join("chats"))
 }
@@ -329,12 +356,12 @@ fn chat_stop(st: S) {
     st.chat_cancel.lock().unwrap().store(true, Ordering::Relaxed);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn migrate_status(st: S) -> Value {
     json!({"done": migrate::done(&st.dir), "source": migrate::find_source(), "summary": util::read_json::<Value>(&st.dir.join("migration.json"))})
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn migrate_run(st: S) -> Result<Value, String> {
     let from = migrate::find_source().ok_or("no-source")?;
     let mut s = st.settings.lock().unwrap();
@@ -497,7 +524,10 @@ pub fn run() {
             std::thread::spawn(move || {
                 st3.hw();
                 if s.onboarded && !s.model.is_empty() && std::env::var_os("NAKHLA_AI_NO_AUTOSTART").is_none() {
-                    let _ = st3.start_engine(s.engine.clone(), s.model.clone());
+                    // A model whose file is gone must not look like an engine that is just "stopped".
+                    if let Err(e) = st3.start_engine(s.engine.clone(), s.model.clone()) {
+                        st3.engines.fail(&s.engine, &s.model, e);
+                    }
                 }
             });
             Ok(())

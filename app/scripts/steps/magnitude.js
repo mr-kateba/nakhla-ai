@@ -7,7 +7,7 @@ module.exports = async ({ page, shot, check, ui, ev, log }) => {
   await ui.call('set_settings', { patch: { engine: 'magnitude', model: '' } });
   if (!(await ramOk(log, check))) return;
   await ui.call('engine_start', { engine: 'magnitude', model: '' });
-  await until(ui, (s) => s.engine === 'magnitude' && s.phase === 'ready', 900);
+  await until(ui, (s) => s.engine === 'magnitude' && s.phase === 'idle', 900);
   check(true, 'Magnitude downloaded, signature-checked and running');
   let list;
   for (let i = 0; i < 120; i++) {

@@ -52,7 +52,10 @@ pub fn hidden(program: impl AsRef<std::ffi::OsStr>) -> Command {
 
 /// Run to the end with a time limit; returns (ok, stdout + stderr).
 pub fn run_capture(mut cmd: Command, timeout: Duration) -> (bool, String) {
-    let out_file = std::env::temp_dir().join(format!("nakhla-ai-{}-{}.log", std::process::id(), now_ms()));
+    // Numbered: two programs started in the same millisecond must not share one output file.
+    static RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let out_file = std::env::temp_dir().join(format!("nakhla-ai-{}-{}-{n}.log", std::process::id(), now_ms()));
     let Ok(f) = std::fs::File::create(&out_file) else { return (false, String::new()) };
     let Ok(f2) = f.try_clone() else { return (false, String::new()) };
     cmd.stdout(f).stderr(f2);
@@ -200,6 +203,17 @@ pub fn rebase(dir: &Path, saved: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn programs_run_together_keep_their_own_output() {
+        let run = |n: usize| {
+            let mut c = hidden("cmd");
+            c.args(["/c", "echo", &n.to_string()]);
+            run_capture(c, Duration::from_secs(20)).1.trim().to_string()
+        };
+        let got: Vec<String> = std::thread::scope(|s| (0..16).map(|n| s.spawn(move || run(n))).collect::<Vec<_>>().into_iter().map(|h| h.join().unwrap()).collect());
+        assert_eq!(got, (0..16).map(|n| n.to_string()).collect::<Vec<_>>());
+    }
+
     #[test]
     fn rebase_finds_the_copied_folder() {
         let d = std::env::temp_dir().join(format!("nakhla-ai-rebase-{}", now_ms())).join("llamacpp");

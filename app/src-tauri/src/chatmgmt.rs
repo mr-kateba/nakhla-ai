@@ -68,7 +68,7 @@ pub(crate) fn test_path(path: Option<String>) -> Result<Option<PathBuf>, String>
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn chats_search(st: S, query: String) -> Vec<Value> {
     chats::search(&st.dir.join("chats"), &query.chars().take(200).collect::<String>())
 }

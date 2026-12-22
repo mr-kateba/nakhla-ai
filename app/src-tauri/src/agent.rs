@@ -1118,7 +1118,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
 }
 
 /// The user's folders (or only the agent's folder), for the instructions.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_places(st: S) -> Value {
     let s = st.settings();
     if !s.agent_folder.trim().is_empty() {
@@ -1152,7 +1152,7 @@ pub async fn agent_undo(st: S<'_>, journal: String) -> Result<Value, String> {
 }
 
 /// The bytes of a PDF or Word file the agent may read, for the page's document reader.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_bytes(st: S, path: String) -> Result<tauri::ipc::Response, String> {
     let f = guard(&st).safe(&path, false)?;
     let m = std::fs::metadata(&f).map_err(|_| err("agent-not-found", f.display()))?;

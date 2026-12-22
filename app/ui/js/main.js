@@ -53,6 +53,7 @@ let namesAsked = false;
 function paintStatus(s) {
   const el = $('eng-status');
   const dot = el.querySelector('.dot');
+  // The chosen engine only counts as ready with a model in it (idle = running, none chosen yet).
   dot.className = `dot ${s.phase === 'ready' ? 'ok' : s.phase === 'error' ? 'bad' : s.phase === 'stopped' || !s.phase ? '' : 'warn'}`;
   // The catalog names load once a model runs (not at start: the scan would hold up the first page).
   if (s.connection && !namesAsked) { namesAsked = true; loadModelNames().then(() => invoke('engine_state')).then(paintStatus, () => {}); }

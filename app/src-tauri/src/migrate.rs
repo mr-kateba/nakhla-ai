@@ -160,7 +160,7 @@ mod tests {
         std::fs::write(old.join("chats/broken.json"), b"{").unwrap();
         let snap = old.join("models/models--unsloth--Qwen3.5-0.8B-GGUF/snapshots/abc");
         std::fs::create_dir_all(&snap).unwrap();
-        std::fs::write(snap.join("Qwen3.5-0.8B-Q4_K_M.gguf"), b"gguf").unwrap();
+        std::fs::write(snap.join("Qwen3.5-0.8B-Q4_K_M.gguf"), b"GGUF").unwrap();
         std::fs::create_dir_all(old.join("knowledge")).unwrap();
         std::fs::write(old.join("knowledge/index.json"), b"{}").unwrap();
         let hub = old.join("magnitude/home/.magnitude/models/hub/models--org--m/blobs");

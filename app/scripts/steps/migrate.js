@@ -46,7 +46,7 @@ module.exports.before = async (ctx) => {
   for (const f of fs.readdirSync(path.join(src, 'chats'))) fs.copyFileSync(path.join(src, 'chats', f), path.join(copy, 'chats', f));
   const snap = path.join(copy, 'models/models--unsloth--Qwen3.5-0.8B-GGUF/snapshots/test');
   fs.mkdirSync(snap, { recursive: true });
-  fs.writeFileSync(path.join(snap, 'Qwen3.5-0.8B-Q4_K_M.gguf'), 'stand-in');
+  fs.writeFileSync(path.join(snap, 'Qwen3.5-0.8B-Q4_K_M.gguf'), 'GGUF stand-in');
   fs.writeFileSync(path.join(snap, 'mmproj-BF16.gguf'), 'stand-in');
   ctx.env.NAKHLA_AI_MIGRATE_FROM = copy;
   ctx.env.NAKHLA_AI_NO_MIGRATE = null;

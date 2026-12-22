@@ -260,7 +260,7 @@ pub async fn mcp_ensure(app: tauri::AppHandle, st: S<'_>) -> Result<Vec<Value>, 
     tauri::async_runtime::spawn_blocking(move || ensure(&list, &v)).await.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mcp_tools(st: S) -> Vec<Value> {
     chat_tools(&st.settings().mcp_servers)
 }
@@ -270,7 +270,7 @@ pub async fn mcp_call(server: String, tool: String, args: Value) -> Result<Value
     tauri::async_runtime::spawn_blocking(move || call(&server, &tool, args)).await.map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mcp_stop(id: Option<String>) {
     match id {
         Some(i) => stop_one(&i),
